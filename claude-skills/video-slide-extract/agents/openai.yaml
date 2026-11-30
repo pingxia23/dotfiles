@@ -1,0 +1,4 @@
+interface:
+  display_name: "Video Slide Extract"
+  short_description: "Extract the slides from a talk video into a PDF"
+  default_prompt: "Use $video-slide-extract to extract the slides from this talk video into a PDF."
