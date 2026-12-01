@@ -591,26 +591,26 @@ else
   echo "  claude-global.md not found in dotfiles directory"
 fi
 
-if [ -f "$DOTFILES_DIR/pi-settings.json" ]; then
-  create_symlink "$DOTFILES_DIR/pi-settings.json" "$HOME/.pi/agent/settings.json"
+if [ -f "$DOTFILES_DIR/pi-agent/settings.json" ]; then
+  create_symlink "$DOTFILES_DIR/pi-agent/settings.json" "$HOME/.pi/agent/settings.json"
 else
-  echo "  pi-settings.json not found in dotfiles directory"
+  echo "  pi-agent/settings.json not found in dotfiles directory"
 fi
 
-if [ -f "$DOTFILES_DIR/pi-models.json" ]; then
-  create_symlink "$DOTFILES_DIR/pi-models.json" "$HOME/.pi/agent/models.json"
+if [ -f "$DOTFILES_DIR/pi-agent/models.json" ]; then
+  create_symlink "$DOTFILES_DIR/pi-agent/models.json" "$HOME/.pi/agent/models.json"
 else
-  echo "  pi-models.json not found in dotfiles directory"
+  echo "  pi-agent/models.json not found in dotfiles directory"
 fi
 
-if [ -f "$DOTFILES_DIR/pi-mcp.json" ]; then
+if [ -f "$DOTFILES_DIR/pi-agent/mcp.json" ]; then
   # Remove the old adapter-config link; this file uses Pi's native format.
-  if [ -L "$HOME/.pi/agent/mcp-adapter.json" ] && [ "$(readlink "$HOME/.pi/agent/mcp-adapter.json")" = "$DOTFILES_DIR/pi-mcp.json" ]; then
+  if [ -L "$HOME/.pi/agent/mcp-adapter.json" ] && [ "$(readlink "$HOME/.pi/agent/mcp-adapter.json")" = "$DOTFILES_DIR/pi-agent/mcp.json" ]; then
     rm "$HOME/.pi/agent/mcp-adapter.json"
   fi
-  create_symlink "$DOTFILES_DIR/pi-mcp.json" "$HOME/.pi/agent/mcp.json"
+  create_symlink "$DOTFILES_DIR/pi-agent/mcp.json" "$HOME/.pi/agent/mcp.json"
 else
-  echo "  pi-mcp.json not found in dotfiles directory"
+  echo "  pi-agent/mcp.json not found in dotfiles directory"
 fi
 
 echo ""

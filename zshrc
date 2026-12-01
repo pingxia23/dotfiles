@@ -34,19 +34,29 @@ export AWS_SESSION_TTL=24h
 export AWS_ASSUME_ROLE_TTL=1h
 export HELM_DRIVER=configmap
 
-# direnv (if available)
-if command -v direnv >/dev/null 2>&1; then
+# direnv (if available and not already initialized)
+if (( ! $+functions[_direnv_hook] )) && command -v direnv >/dev/null 2>&1; then
   eval "$(direnv hook zsh)"
 fi
 
-# pyenv (if available)
-if command -v pyenv >/dev/null 2>&1; then
-  eval "$(pyenv init -)"
+# pyenv (if available and not already initialized)
+if (( ! $+functions[pyenv] )) && command -v pyenv >/dev/null 2>&1; then
+  eval "$(pyenv init - --no-rehash)"
 fi
 
-# nvm (if available)
+# nvm (lazy-loaded on first use to avoid ~1s shell startup overhead)
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  function _load_nvm {
+    unfunction _load_nvm nvm node npx 2>/dev/null
+    \. "$NVM_DIR/nvm.sh"
+  }
+  function nvm { _load_nvm; nvm "$@"; }
+  if ! command -v node >/dev/null 2>&1; then
+    function node { _load_nvm; node "$@"; }
+    function npx { _load_nvm; npx "$@"; }
+  fi
+fi
 
 # Cargo/Rust (if available)
 [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
@@ -66,7 +76,16 @@ alias pi_claude_high='workspace_agent_auth && pi --provider ai-gw-anthropic-1m -
 
 export MCP_OAUTH_CALLBACK_PORT=41111
 
-eval "$(codex completion zsh)"
+if command -v codex >/dev/null 2>&1; then
+  _codex_bin="${commands[codex]:A}"
+  _codex_comp_cache="${XDG_CACHE_HOME:-$HOME/.cache}/codex_completion.zsh"
+  if [[ ! -s "$_codex_comp_cache" || "$_codex_bin" -nt "$_codex_comp_cache" ]]; then
+    mkdir -p "${_codex_comp_cache:h}"
+    codex completion zsh >| "$_codex_comp_cache"
+  fi
+  source "$_codex_comp_cache"
+  unset _codex_bin _codex_comp_cache
+fi
 
 
 ######################## functions ###################
