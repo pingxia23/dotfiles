@@ -55,6 +55,7 @@ Rewrite any sentence that requires the reader to guess, search for missing conte
 - **"Save to my Confluence":** Create the page in my personal Confluence space: `https://datadoghq.atlassian.net/wiki/spaces/~712020e4fa82a917a4470e89294b7854bab438/overview` (space key: `~712020e4fa82a917a4470e89294b7854bab438`).
   - Include a table of content at the beginning of the page.
 - **Save to my note:** Create a new md in my local obsidian folder `/Users/ping.xia/Documents/obsidian/Digests/saved`
+- **"Send to my Slack":** Send a DM to myself in the Datadog Slack workspace (`dd.enterprise.slack.com`) with the `slack` MCP server: user `ping.xia` (Ping Xia), user ID `U07BLPQTWU8`, self-DM channel ID `D07AXSMU22F`.
 
 ## Handle CLI command failures
 - Proactively resolve CLI-related failures instead of asking the user to fix them. For example, if a CLI version is too old to be usable, install or upgrade to a newer version yourself rather than telling the user to do it.
