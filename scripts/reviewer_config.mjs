@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 
 export const REVIEWER_MODELS = Object.freeze({
-  gpt: Object.freeze({
-    provider: "ai-gw-openai",
-    model: "openai/gpt-6.1-sol",
-    thinking: "medium",
-  }),
+  // gpt: Object.freeze({
+  //   provider: "ai-gw-openai",
+  //   model: "openai/gpt-6.1-sol",
+  //   thinking: "medium",
+  // }),
   claude: Object.freeze({
     provider: "ai-gw-anthropic-1m",
     model: "anthropic/claude-opus-5-5",
