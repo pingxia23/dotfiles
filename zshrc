@@ -68,7 +68,7 @@ export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/dotfiles/bin:$PATH"
 
 
-alias pi_gpt='workspace_agent_auth && pi --provider ai-gw-openai --model openai/gpt-6-astra --thinking high'
+alias pi_gpt='workspace_agent_auth && pi --provider openai --model gpt-6-astra --thinking high'
 
 alias pi_claude='workspace_agent_auth && pi --provider ai-gw-anthropic-1m --model anthropic/claude-opus-5-5 --thinking high'
 
