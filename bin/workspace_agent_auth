@@ -1,3 +1,0 @@
-#!/bin/sh
-
-exec workspaces force-auth "${WORKSPACE_NAME:-ping-xia}"

@@ -105,10 +105,10 @@ Install the tools needed to refresh credentials:
 ```bash
 dogbrew install workspaces
 dogbrew install gh-shim
-~/dotfiles/bin/workspace_agent_auth
+~/dotfiles/bin/agent_auth
 ```
 
-`workspace_agent_auth` runs `workspaces force-auth` with the current
+On Linux, `agent_auth` runs `workspaces force-auth` with the current
 `WORKSPACE_NAME`. This is equivalent to:
 
 ```bash
@@ -124,7 +124,9 @@ employee account `ping-xia_ddog` for `ddoghq`, and the personal account
 The command discovers GitHub organizations from repositories directly under
 `~/dd`. Run it after those repositories exist, and rerun it when authentication
 expires or after adding repositories from another organization. The existing Pi
-shortcuts call `workspace_agent_auth` before launching Pi.
+shortcuts call `agent_auth` before launching Pi. On other systems, such as
+macOS, `agent_auth` instead runs `ddtool auth login --datacenter us1.ddbuild.io`
+to renew the Datadog login that the AI gateway models use.
 
 You can also run `workspaces force-auth <my-workspace>` on your personal computer
 to refresh the workspace remotely. Use this explicit command to select the

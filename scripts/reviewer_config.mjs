@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 
 export const REVIEWER_MODELS = Object.freeze({
-  // gpt: Object.freeze({
-  //   provider: "ai-gw-openai",
-  //   model: "openai/gpt-6.1-sol",
-  //   thinking: "medium",
-  // }),
+  gpt: Object.freeze({
+    provider: "openai",
+    model: "gpt-6-astra",
+    thinking: "medium",
+  }),
   claude: Object.freeze({
     provider: "ai-gw-anthropic-1m",
     model: "anthropic/claude-opus-5-5",
@@ -16,11 +16,11 @@ export const REVIEWER_MODELS = Object.freeze({
     model: "kimi-k3",
     thinking: "high",
   }),
-  gemini: Object.freeze({
-    provider: "ai-gw-google",
-    model: "gemini-4-neon",
-    thinking: "medium",
-  }),
+  // gemini: Object.freeze({
+  //   provider: "ai-gw-google",
+  //   model: "gemini-4-neon",
+  //   thinking: "medium",
+  // }),
 });
 
 const CODE_REVIEW_OUTPUT_EXTENSION_PATH = fileURLToPath(
