@@ -1,6 +1,6 @@
 {
-  "defaultProvider": "ai-gw-anthropic-1m",
-  "defaultModel": "anthropic/claude-opus-5-5",
+  "defaultProvider": "ai-gw-google",
+  "defaultModel": "gemini-4-neon",
   "defaultThinkingLevel": "high",
   "extensions": [
     "~/dotfiles/pi-extensions/slack-notify.mjs",

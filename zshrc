@@ -68,11 +68,9 @@ export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/dotfiles/bin:$PATH"
 
 
-alias pi_gpt_medium='workspace_agent_auth && pi --provider ai-gw-openai --model openai/gpt-6-astra --thinking medium'
+alias pi_gpt='workspace_agent_auth && pi --provider ai-gw-openai --model openai/gpt-6-astra --thinking high'
 
-alias pi_gpt_high='workspace_agent_auth && pi --provider ai-gw-openai --model openai/gpt-6-astra --thinking high'
-
-alias pi_claude_high='workspace_agent_auth && pi --provider ai-gw-anthropic-1m --model anthropic/claude-opus-5-5 --thinking high'
+alias pi_claude='workspace_agent_auth && pi --provider ai-gw-anthropic-1m --model anthropic/claude-opus-5-5 --thinking high'
 
 export MCP_OAUTH_CALLBACK_PORT=41111
 

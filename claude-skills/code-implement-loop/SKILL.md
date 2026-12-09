@@ -35,7 +35,7 @@ Use this exact handling after the uncommitted change review execution returns. I
 - `review_result`: the serialized aggregate JSON returned by the reviewer script
 - `review_plan_context`: the implementation-plan context for the current review
 - `current_round`: the current review round number, starting at 1
-- `max_rounds`: 3 for uncommitted change review
+- `max_rounds`: 2 for uncommitted change review
 
 ### Decode Reviewer Result
 
@@ -145,7 +145,7 @@ Repo constraints:
 
 DO NOT COMMIT inside this step.
 
-Run a bounded loop with at most **3** rounds. Each round executes Steps 5a-5d below.
+Run a bounded loop with at most **2** rounds. Each round executes Steps 5a-5d below.
 
 #### 5a) Normalize Review Context
 
@@ -181,7 +181,7 @@ Apply **Shared Review Result Handling** with:
 - `review_result="$review_result"`
 - `review_plan_context="$implementation_plan"`
 - `current_round`: the current uncommitted change review round number
-- `max_rounds=3`
+- `max_rounds=2`
 
 ### 6) Commit After Uncommitted Change Review
 
@@ -226,7 +226,7 @@ Success format:
 - In dd scope: `SUCCESS: Implementation complete, uncommitted change review completed, full branch review attempted | PR: {url}`
 - In dd scope with `skip_full_branch_review=true`: `SUCCESS: Implementation complete, uncommitted change review completed, full branch review skipped | PR: {url}`
 - Outside dd scope: `SUCCESS: Implementation complete, uncommitted change review completed | PR: none`
-- If the uncommitted change review continued after 3 rounds without approval, append: `| Uncommitted change findings: {summary} | Attempts: {summary}`
+- If the uncommitted change review continued after 2 rounds without approval, append: `| Uncommitted change findings: {summary} | Attempts: {summary}`
 - If `full_branch_review_error` is non-empty, append: `| Warning: full branch review failed: {exact error summary}`
 
 Blocked format:
