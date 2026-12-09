@@ -1,0 +1,18 @@
+#!/bin/sh
+# Print a rapid-ai-platform token for the AI gateway providers in pi-agent/models.json.
+# ddtool's AppGate probe flips between "Gov" and "Commercial" while both are
+# reachable, and a "Gov" answer makes the token request fail, so retry.
+
+i=0
+while [ "$i" -lt 20 ]; do
+  token="$(ddtool auth token rapid-ai-platform --datacenter us1.ddbuild.io 2>/dev/null | grep -E '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' | head -1)"
+  if [ -n "$token" ]; then
+    echo "$token"
+    exit 0
+  fi
+  i=$((i + 1))
+done
+
+# Every try failed: run once more so ddtool's real error reaches stderr.
+ddtool auth token rapid-ai-platform --datacenter us1.ddbuild.io >/dev/null
+exit 1
