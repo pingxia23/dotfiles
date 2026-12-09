@@ -133,7 +133,7 @@ For each TODO:
 4. Run targeted verification.
 5. Keep changes scoped to the current TODO.
 6. DO NOT COMMIT during implementation; keep all changes uncommitted for the review loop.
-7. Do not broaden scope while implementing a TODO; keep the code change limited to what that TODO and the approved plan require.
+7. Do not broaden scope while implementing a TODO; keep the code change limited to what that TODO and the approved plan require. This limit does not apply to commit hook failures; Step 6 governs those.
 
 Repo constraints:
 
@@ -207,7 +207,8 @@ Rules:
 
 - Do not ask the user for additional confirmation before running `commit-smart` when `in_dd_scope=true`.
 - Do not proceed to the next step until `commit-smart` has completed when `in_dd_scope=true`.
-- If `commit-smart` fails in dd scope and no manual commit was completed, report blocked status with the failure reason and attempted remediation. Preserve the pending plan for recovery.
+- If a commit hook fails (for example tests, build, lint, or format checks), fix it as `commit-smart` requires, even when the failing test or file is outside the approved plan. Find the root cause, make the smallest fix that makes the check pass, re-stage, and commit again with hooks enabled. Record each fix outside the plan for the final status. Do not stop to ask the user, and do not offer `--no-verify` as an option.
+- If `commit-smart` fails in dd scope and no manual commit was completed, report blocked status with the failure reason and attempted remediation. Preserve the pending plan for recovery. A hook failure is a blocker only when `commit-smart` reports an external blocker (auth, network, or tool outage) or a persistent disk-pressure failure.
 - If finalizing the pending plan fails, report blocked status and do not start full branch review because the current plan would be missing from its intent context.
 - Outside dd scope, do not invoke `commit-smart`, do not create or update a PR, and report success once the reviewed patch is complete.
 
@@ -228,6 +229,7 @@ Success format:
 - Outside dd scope: `SUCCESS: Implementation complete, uncommitted change review completed | PR: none`
 - If the uncommitted change review continued after 2 rounds without approval, append: `| Uncommitted change findings: {summary} | Attempts: {summary}`
 - If `full_branch_review_error` is non-empty, append: `| Warning: full branch review failed: {exact error summary}`
+- If you fixed commit hook failures outside the approved plan, append: `| Hook fixes outside plan: {summary}`
 
 Blocked format:
 
