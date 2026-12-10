@@ -4,23 +4,26 @@
   "defaultThinkingLevel": "high",
   "extensions": [
     "~/dotfiles/pi-extensions/slack-notify.mjs",
-    "~/dotfiles/pi-extensions/mcp-startup-check.mjs"
+    "-builtin:mcp"
   ],
   "packages": [
     "npm:pi-subagents",
     "npm:pi-powerline-footer",
     "npm:@juicesharp/rpiv-ask-user-question",
-    "npm:@datadog/pi-plugin",
-    "../../dd/datadog-pi-packages/packages/refresh-models",
-    "../../dd/datadog-pi-packages/packages/research-web",
-    "../../dd/datadog-pi-packages/packages/session-cost",
-    "../../dd/datadog-pi-packages/packages/compaction-continue",
-    "../../dd/datadog-pi-packages/packages/dd-pi-packages-sync",
-    "../../dd/datadog-pi-packages/packages/pi-npm-guard",
-    "../../dd/datadog-pi-packages/packages/npm-update-cooldown",
-    "../../dd/datadog-pi-packages/packages/mcp-port-forward",
+    { "source": "npm:@datadog/pi-plugin", "extensions": [], "skills": [], "prompts": [] },
+    "managed/datadog-pi-packages/packages/refresh-models",
+    "managed/datadog-pi-packages/packages/research-web",
+    "managed/datadog-pi-packages/packages/session-cost",
+    "managed/datadog-pi-packages/packages/compaction-continue",
+    "managed/datadog-pi-packages/packages/dd-pi-packages-sync",
+    "managed/datadog-pi-packages/packages/pi-npm-guard",
+    "managed/datadog-pi-packages/packages/npm-update-cooldown",
+    "managed/datadog-pi-packages/packages/mcp-port-forward",
     "npm:@getpipher/vision",
-    "../../.local/share/dogpark/pi-package"
+    "../../.local/share/dogpark/pi-package",
+    "managed/datadog-pi-packages/packages/cost-router",
+    { "source": "managed/datadog-pi-packages/packages/default-model", "extensions": [], "skills": [], "prompts": [] },
+    "npm:pi-mcp-adapter"
   ],
   "lastChangelogVersion": "1.4.0",
   "theme": "dark",

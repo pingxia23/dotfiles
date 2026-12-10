@@ -87,6 +87,15 @@ url = "http://127.0.0.1:43118/wmux/mcp/mosaic-mcp/mosaic-mcp/internal/mcp"
 [mcp_servers.slack]
 url = "http://127.0.0.1:43118/wmux/mcp/slack/slack/mcp"
 
+[mcp_servers.google-workspace]
+url = "http://127.0.0.1:43118/wmux/mcp/google-workspace/google-workspace/mcp"
+
+[mcp_servers.linear]
+url = "http://127.0.0.1:43118/wmux/mcp/linear/linear/mcp"
+
+[mcp_servers.saas-atlassian]
+url = "http://127.0.0.1:43118/wmux/mcp/saas-atlassian/saas-atlassian/mcp"
+
 [tui]
 theme = "catppuccin-macchiato"
 alternate_screen = "never"

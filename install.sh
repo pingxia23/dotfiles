@@ -97,26 +97,26 @@ install_nodejs() {
 
 # Install Pi coding agent through the Datadog golden configuration
 install_pi() {
-  if command_exists pi; then
-    echo "Pi coding agent is already installed"
-    return 0
-  fi
-
+  # Run pi-setup even when pi exists (workspace images ship pi): it also adds
+  # ~/.pi/agent/managed/, models.json and the MCP adapter, which settings.json needs.
   if ! command_exists dogbrew; then
     echo "dogbrew is required to install the Pi golden configuration"
     return 1
   fi
 
-  echo "Installing Pi coding agent..."
+  echo "Running pi-setup..."
   dogbrew install pi-setup
-  pi-setup
+  # pi-setup clones ddoghq/datadog-pi-packages with gh: use the ddoghq account's token.
+  local token
+  token="$(gh auth token --hostname github.com --user ping-xia_ddog 2>/dev/null)" || token=""
+  GH_TOKEN="${token:-${GH_TOKEN:-}}" pi-setup
 
   if ! command_exists pi; then
     echo "Pi installation completed, but the pi command is not available"
     return 1
   fi
 
-  echo "Pi coding agent installed successfully"
+  echo "Pi coding agent is set up"
 }
 
 
@@ -582,21 +582,7 @@ else
   echo "  pi-agent/settings.json not found in dotfiles directory"
 fi
 
-if [ -f "$DOTFILES_DIR/pi-agent/models.json" ]; then
-  create_symlink "$DOTFILES_DIR/pi-agent/models.json" "$HOME/.pi/agent/models.json"
-else
-  echo "  pi-agent/models.json not found in dotfiles directory"
-fi
-
-if [ -f "$DOTFILES_DIR/pi-agent/mcp.json" ]; then
-  # Remove the old adapter-config link; this file uses Pi's native format.
-  if [ -L "$HOME/.pi/agent/mcp-adapter.json" ] && [ "$(readlink "$HOME/.pi/agent/mcp-adapter.json")" = "$DOTFILES_DIR/pi-agent/mcp.json" ]; then
-    rm "$HOME/.pi/agent/mcp-adapter.json"
-  fi
-  create_symlink "$DOTFILES_DIR/pi-agent/mcp.json" "$HOME/.pi/agent/mcp.json"
-else
-  echo "  pi-agent/mcp.json not found in dotfiles directory"
-fi
+# models.json is not linked: pi-setup writes it for each machine (install_pi).
 
 echo ""
 echo "============================================="

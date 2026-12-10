@@ -2,7 +2,5 @@
 *
 !.gitignore
 !settings.json
-!models.json
-!mcp.json
 !AGENTS.md
 !skills
