@@ -16,11 +16,11 @@ export const REVIEWER_MODELS = Object.freeze({
     model: "kimi-k3",
     thinking: "high",
   }),
-  // gemini: Object.freeze({
-  //   provider: "ai-gw-google",
-  //   model: "gemini-4-neon",
-  //   thinking: "medium",
-  // }),
+  gemini: Object.freeze({
+    provider: "ai-gw-google",
+    model: "gemini-4-neon",
+    thinking: "medium",
+  }),
 });
 
 const CODE_REVIEW_OUTPUT_EXTENSION_PATH = fileURLToPath(
