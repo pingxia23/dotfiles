@@ -2,11 +2,17 @@
   "mcpServers": {
     "atlassian": {
       "type": "http",
-      "url": "https://mcp.atlassian.com/v2/mcp"
+      "url": "http://127.0.0.1:43118/wmux/mcp/atlassian/atlassian/v2/mcp"
+    },
+    "config-mcp": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/config-mcp/config-mcp/internal/mcp"
     },
     "datadog": {
       "type": "http",
       "url": "https://mcp.datadoghq.com/v1/mcp?toolsets=core,llmobs,ddsql,apm,kubernetes,synthetics"
+    },
+    "datadog-ddstaging": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-ddstaging/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
     },
     "datadog-gmail": {
       "url": "https://gmail-mcp-server-834963730936.us-central1.run.app/mcp"
@@ -14,17 +20,19 @@
     "datadog-google-workspace": {
       "url": "https://google-workspace-mcp-server-834963730936.us-central1.run.app/mcp"
     },
+    "datadog-prod": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-prod/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+    },
     "datadog_staging": {
       "type": "http",
       "url": "https://mcp.datad0g.com/v1/mcp?toolsets=core,llmobs,ddsql,apm,kubernetes,synthetics"
     },
+    "mosaic-mcp": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/mosaic-mcp/mosaic-mcp/internal/mcp"
+    },
     "slack": {
-      "oauth": {
-        "callbackUrl": "http://localhost:3118/callback",
-        "clientId": "1601185624273.8899143856786"
-      },
       "type": "http",
-      "url": "https://mcp.slack.com/mcp"
+      "url": "http://127.0.0.1:43118/wmux/mcp/slack/slack/mcp"
     }
   }
 }

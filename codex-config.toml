@@ -69,6 +69,24 @@ url = "https://google-workspace-mcp-server-834963730936.us-central1.run.app/mcp"
 [mcp_servers.datadog-gmail]
 url = "https://gmail-mcp-server-834963730936.us-central1.run.app/mcp"
 
+[mcp_servers.config-mcp]
+url = "http://127.0.0.1:43118/wmux/mcp/config-mcp/config-mcp/internal/mcp"
+
+[mcp_servers.datadog-ddstaging]
+url = "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-ddstaging/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+
+[mcp_servers.datadog-prod]
+url = "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-prod/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+
+[mcp_servers.datadog-staging]
+url = "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-staging/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+
+[mcp_servers.mosaic-mcp]
+url = "http://127.0.0.1:43118/wmux/mcp/mosaic-mcp/mosaic-mcp/internal/mcp"
+
+[mcp_servers.slack]
+url = "http://127.0.0.1:43118/wmux/mcp/slack/slack/mcp"
+
 [tui]
 theme = "catppuccin-macchiato"
 alternate_screen = "never"
@@ -137,6 +155,10 @@ source = "/Users/ping.xia/.cache/codex-runtimes/codex-primary-runtime/plugins/op
 source_type = "local"
 source = "/Users/ping.xia/.trajectory/codex-marketplace"
 
+[marketplaces.dogpark]
+source_type = "local"
+source = "/Users/ping.xia/.local/share/dogpark/codex-marketplace"
+
 [plugins."slack@openai-curated"]
 enabled = true
 
@@ -171,6 +193,9 @@ enabled = true
 enabled = true
 
 [plugins."trajectory@trajectory"]
+enabled = true
+
+[plugins."slack-relay@dogpark"]
 enabled = true
 
 [memories]

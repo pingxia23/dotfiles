@@ -19,7 +19,8 @@
     "../../dd/datadog-pi-packages/packages/pi-npm-guard",
     "../../dd/datadog-pi-packages/packages/npm-update-cooldown",
     "../../dd/datadog-pi-packages/packages/mcp-port-forward",
-    "npm:@getpipher/vision"
+    "npm:@getpipher/vision",
+    "../../.local/share/dogpark/pi-package"
   ],
   "lastChangelogVersion": "1.4.0",
   "theme": "dark",
