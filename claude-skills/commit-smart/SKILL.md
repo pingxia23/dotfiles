@@ -1,6 +1,6 @@
 ---
 name: commit-smart
-description: "Deterministic workflow to stage changes, commit with hooks, push, create a draft GitHub PR only when one does not already exist, and refresh the managed PR body after each push. Trigger this skill whenever the user asks to commit (for example: 'commit', 'commit this', 'please commit')."
+description: "Deterministic workflow to stage changes, commit with hooks, push, create a GitHub PR only when one does not already exist, and refresh the managed PR body after each push. Trigger this skill whenever the user asks to commit (for example: 'commit', 'commit this', 'please commit')."
 ---
 
 Perform a deterministic smart-commit workflow.
@@ -89,11 +89,11 @@ If `git commit` fails due to hooks:
    - `git push`
 2. If push fails, stop and show exact error output.
 
-## Step 5: Create Draft PR If Missing
+## Step 5: Create PR If Missing
 
 Intent:
 
-- Create a new draft PR only when no open PR exists for the current branch.
+- Create a new PR (not a draft) only when no open PR exists for the current branch.
 - If an open PR already exists for the branch, skip PR creation and do not edit title/state.
 - Produce a `pr_url` for the next step, whether the PR was newly created or already existed.
 
@@ -106,10 +106,9 @@ Intent:
    - Reuse the existing URL for the `pr-body` refresh and final user-facing PR link.
    - Do not edit the existing PR title or draft/ready state.
 5. If `pr_url` is empty, build PR title for creation:
-   - Start from your generated title candidate.
-   - Ensure the title includes `[WIP]` exactly once (prepend if missing).
-   - Create a new draft PR with an intentionally empty body:
-     - `pr_url=$(gh pr create --repo "$repo" --head "$branch" --title "<wip_title>" --body "" --draft)`
+   - Use your generated title candidate as-is (do not add `[WIP]`).
+   - Create a new PR (do not pass `--draft`) with an intentionally empty body:
+     - `pr_url=$(gh pr create --repo "$repo" --head "$branch" --title "<title>" --body "")`
 6. Ensure `pr_url` is populated.
 
 ## Step 6: Refresh Managed PR Body
@@ -129,6 +128,6 @@ Invoke the `pr-body` skill at `$HOME/dotfiles/claude-skills/pr-body/SKILL.md` wi
 - Pre-commit checks passed through the normal commit path
 - Commit succeeded with hooks enabled
 - Push succeeded
-- Draft PR created, or existing open PR detected without title/state changes
+- PR created (not as a draft and without `[WIP]`), or existing open PR detected without title/state changes
 - Managed PR body refreshed after push, or intentionally skipped by `pr-body`
 - PR link shared with user

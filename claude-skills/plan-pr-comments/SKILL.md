@@ -5,58 +5,35 @@ description: "Create the initial read-only action plan for unresolved pull reque
 
 # Plan PR Comments
 
-Create one initial canonical comment address plan. Return the plan to the caller without taking action.
+Create one initial, read-only comment address plan (`comment_address_plan`) and return it to the caller without taking action.
 
 ## Hard Rules
 
-- First, review the `# Global Rules` from your memory file and apply them before the skill-specific rules below.
-- Keep this workflow read-only. Do not request approval, post replies, resolve threads, change files, or invoke another implementation skill.
-- Create only the initial plan. Do not revise an existing plan or process user feedback about a plan.
-- Use only the supplied and validated PR URL when a caller provides one.
-- Do not add scope beyond the review feedback.
-- Preserve every included comment in the returned plan.
+- Apply `# Global Rules` from your memory file before the rules below.
+- **Read-only:** do not ask for approval, post replies, resolve threads, edit files, or invoke another skill.
+- **Initial plan only:** do not accept or revise an existing plan. The caller owns all later reviews and revisions.
+- **Keep scope tight:** cover every included comment and do not add work beyond the review feedback.
 
-## Input Contract
+## Inputs
 
-Accept these inputs:
-
-- a validated `pr_url` from a caller, with optional `provided_comment_text`
-- no caller context, in which case infer and validate the PR from the current branch
-
-Accept comment sources only. Do not accept an existing plan or plan-revision instructions as input. The calling skill owns every later review or revision of the returned plan.
-
-Treat `provided_comment_text` as comment content, not as PR identity. Preserve its multiline text and formatting. If it contains multiple clearly separated reviewer comments, keep them as separate items.
+- Either a validated `pr_url` from a caller (with optional `provided_comment_text`), or no caller context (infer the PR from the current branch).
+- Treat `provided_comment_text` as comment content, never as PR identity. Preserve its multiline text; split clearly separated comments into separate items.
 
 ## Workflow
 
-### 1) Resolve PR scope
+### 1. Resolve PR scope
 
-If the caller supplies a validated `pr_url`, use it without loading the PR again.
-
-Otherwise:
-
-1. Resolve repo scope with:
-   - `eval "$("$HOME/dotfiles/scripts/coding-preflight.mjs")"`
-2. `cd "$worktree_root"`.
-3. Infer the PR from the current branch with `gh pr view`.
-4. Require the local branch and `HEAD` to match the PR head branch and SHA.
-5. Stop with `FAILED: current branch has no associated PR` when no PR exists.
-
-### 2) Build `comments_to_address`
-
-Create one `comments_to_address` collection. Every later step must use this collection.
-
-If `provided_comment_text` is present:
-
-1. Create one record for each clearly separated reviewer comment, or one record for the complete text when it is not clearly separated.
-2. Give each record:
-   - `source: provided_comment`
-   - `id: provided-comment-{N}`
-   - `raw_comment`
+If the caller passed a validated `pr_url`, use it directly.
 
 Otherwise:
+1. Run `eval "$("$HOME/dotfiles/scripts/coding-preflight.mjs")"` and `cd "$worktree_root"`.
+2. Infer the PR for the current branch with `gh pr view`. Stop with `FAILED: current branch has no associated PR` if none exists.
+3. Require the local branch and `HEAD` to match the PR head branch and commit SHA.
 
-1. Run:
+### 2. Build `comments_to_address`
+
+- **If `provided_comment_text` is present:** create one record per clearly separated comment (or one record for the full text) with `source: provided_comment`, `id: provided-comment-{N}`, and `raw_comment`.
+- **Otherwise:** load unresolved, non-outdated review threads as the source of truth:
 
 ```bash
 comments_json="$(
@@ -65,50 +42,30 @@ comments_json="$(
 )"
 ```
 
-2. Treat the script output as the source of truth for unresolved, non-outdated review threads.
-3. Create one record for each thread with:
-   - `source: unresolved_thread`
-   - `id: <thread_id>`
-   - `raw_comment: <last_comment_body>`
-   - `thread_id`
-   - `path`
-   - `line`
-   - `original_line`
-   - `diff_hunk`
-   - `comment_url`
-   - `last_comment_id`
-   - `last_comment_body`
-   - `comments[]`
+Create one record per thread with `source: unresolved_thread`, `id: <thread_id>`, `raw_comment: <last_comment_body>`, and its thread metadata (`thread_id`, `path`, `line`, `original_line`, `diff_hunk`, `comment_url`, `last_comment_id`, `last_comment_body`, `comments[]`).
 
-Ignore a comment that is written for the reviewer instead of the PR author, including a comment that starts with `For reviewer:`.
+Filter out comments written for the reviewer rather than the PR author (such as comments starting with `For reviewer:`).
 
 If no comments remain, return only:
 
 `NOOP: no comments to address`
 
-### 3) Classify each item
+### 3. Classify each item using engineering judgment
 
-Classify each item as one of:
+Inspect the relevant code and PR context, then **use engineering judgment** to classify each item as `reply_only` or `implementation_needed`:
 
-- `reply_only`
-- `implementation_needed`
+| Decision | When to choose it |
+| --- | --- |
+| `reply_only` | No code, test, docs, or config change should be made in this PR — for example: the reviewer asks for clarification, rationale, or acknowledgment; the current code already handles the concern or is the better design; or the suggestion is based on a misunderstanding, out of scope, or a low-value nit not worth changing. |
+| `implementation_needed` | A change in this PR is genuinely warranted — for example: a real bug, correctness/safety issue, missing requirement, missing test/doc/config update in scope, a clear worthwhile improvement in scope, or worthwhile future work that merits a concise `TODO` comment in the relevant code path instead of full implementation now. |
 
-Use this rubric:
+Ground every decision in concrete evidence from the current codebase and PR state. Do not blindly implement low-value or unnecessary changes, and do not dismiss real defects.
 
-- `reply_only`:
-  - the reviewer is asking for clarification, rationale, or acknowledgment
-  - a truthful answer can be given from the current code and PR state
-  - no code, test, docs, or config change is needed
-- `implementation_needed`:
-  - the reviewer requests or clearly implies a code, test, docs, or config change
-  - the reviewer calls out future work, a follow-up PR, an optional/non-blocking improvement, or a longer-term TODO; address this by adding a concise TODO comment in the relevant code path instead of implementing the future work in the current PR
-  - the request is ambiguous; default here conservatively
+Before drafting prose or proposed replies, apply the global `## Writing Style` section.
 
-Before drafting `comment_address_plan` or a proposed reply, re-read the global `## Writing Style` section and apply it to the generated prose.
+### 4. Build the initial canonical plan
 
-### 4) Build the initial canonical plan
-
-Create one section for every item in `comments_to_address`:
+Create one section per item in `comments_to_address` using this exact format:
 
 ```markdown
 ## <comments_to_address.id> - <short title>
@@ -119,21 +76,19 @@ Raw comment:
 Decision: reply_only | implementation_needed
 
 Reasoning:
-<why this classification is correct from the current code and PR state>
+<why this decision is right, grounded in the current code and PR state>
 
 Plan:
-<for reply_only, provide the substantive reply text without an AI disclosure>
+<for reply_only: the substantive reply text without an AI disclosure>
 
-<for implementation_needed, describe the required changes and include pseudocode. Pseudocode is mandatory, even when the implementation is straightforward.>
+<for implementation_needed: the required changes and mandatory pseudocode, even when the change is small>
 
-<for future-work comments, identify where the TODO comment should be added and what it should say.>
+<for worthwhile future-work comments: where to add the TODO comment and what it should say>
 ```
 
-Keep the complete Markdown result as `comment_address_plan`. Preserve `comments_to_address` so the caller can use thread metadata after it reviews the plan.
+Keep the full Markdown output as `comment_address_plan` and preserve `comments_to_address` for the caller.
 
 ## Return Contract
 
-- Return `NOOP: no comments to address` when the filtered collection is empty.
-- Otherwise, return the initial `comment_address_plan` once, without an approval request or action.
-- Stop after returning the initial plan. Do not handle user-requested or automated plan revisions.
-- Do not change `comment_address_plan` for a caller-specific approval, reply, implementation, CI, or failure policy. The caller owns those policies.
+- Return `NOOP: no comments to address` when nothing remains after filtering.
+- Otherwise return the initial `comment_address_plan` once and stop. Do not apply caller-specific approval, reply, implementation, or CI policies.

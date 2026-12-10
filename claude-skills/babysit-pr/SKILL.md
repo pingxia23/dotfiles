@@ -1,49 +1,49 @@
 ---
 name: babysit-pr
-description: "Babysit the GitHub PR associated with the current branch: check and resolve merge conflicts, automatically plan and implement unresolved actionable review comments after at most two plan-review rounds, then wait for DDCI orchestration to finish and loop on `dd-gitlab/*` CI checks until they pass; classify concrete CI failures, merge the latest base when failures look external, use `code-implement-loop` without its full-branch review for PR-caused failures, and update the PR body at the end."
+description: "Babysit the GitHub PR associated with the current branch: resolve merge conflicts, use judgment to plan and implement unresolved actionable review comments after at most two plan-review rounds, loop on `dd-gitlab/*` CI checks until green (merging latest base for external failures or using `code-implement-loop --skip-full-branch-review` for PR-caused failures), and update the PR body at the end."
 ---
 
 # Babysit PR
 
+Bring the current branch's GitHub pull request (PR) to green CI by running five sequential phases:
+
+```text
+[0. Preflight] -> [1. Merge Conflicts] -> [2. Review Comments (once)] -> [3. CI Loop until green] -> [4. PR Body] -> [5. Final Status]
+                                                 |                                 ^
+                                                 | (reply_only: silently ignore)   | (external failure: merge base + commit-smart)
+                                                 | (actionable: code-implement-loop| (PR failure: code-implement-loop --skip-full-branch-review)
+                                                 +---------------------------------+
+```
+
 ## Hard Rules
 
-- First, review the `# Global Rules` from your memory file and apply them before the skill-specific rules below.
-- Infer the PR from the current branch with `gh`, then validate that local state matches the inferred PR.
-- Do not broaden scope beyond:
-  - merge-conflict remediation against the latest PR base branch
-  - implementing unresolved actionable PR review comments
-  - fixing failing `dd-gitlab/*` CI jobs
-  - updating the PR body at the end
-- Treat `dd-gitlab/default-pipeline` as a rollup check, not a concrete job trace source.
-- Never reply to or resolve a review thread. Ignore comments classified as `reply_only` after plan review.
-- Always invoke `code-implement-loop` with `--skip-full-branch-review`. This skill owns the complete PR-level loop and must not start a separate full-branch review from an implementation subflow.
+- Apply `# Global Rules` from your memory file before the rules below.
+- Infer the PR from the current branch with `gh`, and require the local checkout to match it.
+- Stay strictly in scope: merge conflicts against the base branch, unresolved actionable review comments, failing `dd-gitlab/*` CI jobs, and updating the PR body at the end.
+- **Use engineering judgment on PR comments:** classify each comment as `reply_only` vs `implementation_needed` based on code evidence and PR scope. Never reply to or resolve a review thread; silently ignore `reply_only` items.
+- Always invoke `code-implement-loop` with `--skip-full-branch-review` (that flag skips both `full-branch-review` and nested `babysit-pr`, preventing recursion).
+- Treat `dd-gitlab/default-pipeline` as a rollup check, never as a fetchable job log source.
 
-## Workflow
+---
 
-### Phase 0: Preflight
+## Phase 0: Preflight
 
-1. Resolve repo scope and enforce the strict coding preflight:
-   - `eval "$("$HOME/dotfiles/scripts/coding-preflight.mjs")"`
-   - The helper must provide: `inside_worktree`, `worktree_root`, `worktree_path`, `branch`, `repo`, `in_dd_scope`, `origin_branch_ref`, `origin_branch_exists`, `local_ahead_count`, `origin_ahead_count`.
-   - If helper exits non-zero, stop and report blocked status with helper stderr.
-2. `cd "$worktree_root"`.
-3. Load the PR associated with the current branch:
+1. Validate repo and branch state, then move to the repository root:
+
+```bash
+eval "$("$HOME/dotfiles/scripts/coding-preflight.mjs")"
+cd "$worktree_root"
+```
+
+Require `inside_worktree`, `worktree_root`, `worktree_path`, `branch`, `repo`, `in_dd_scope`, `origin_branch_ref`, `origin_branch_exists`, `local_ahead_count`, and `origin_ahead_count`. Stop as `BLOCKED` if the helper fails.
+
+2. Load the PR for the current branch:
 
 ```bash
 if ! pr_meta_json="$(gh pr view --repo "$repo" "$branch" --json number,url,baseRefName,headRefName,headRefOid)"; then
   echo "FAILED: current branch has no associated PR"
   exit 1
 fi
-```
-
-4. Parse from `pr_meta_json`:
-   - `pr_number`
-   - `pr_url`
-   - `base_ref`
-   - `head_ref`
-   - `head_sha`
-
-```bash
 pr_number="$(jq -r '.number' <<<"$pr_meta_json")"
 pr_url="$(jq -r '.url' <<<"$pr_meta_json")"
 base_ref="$(jq -r '.baseRefName' <<<"$pr_meta_json")"
@@ -51,16 +51,13 @@ head_ref="$(jq -r '.headRefName' <<<"$pr_meta_json")"
 head_sha="$(jq -r '.headRefOid' <<<"$pr_meta_json")"
 ```
 
-If `pr_url` is empty or `null`, stop and return `FAILED: current branch has no associated PR`.
+3. Stop if `pr_url` is empty/`null` (`FAILED: current branch has no associated PR`), or if `branch != head_ref` or `git rev-parse HEAD != head_sha` (report the exact mismatch).
 
-5. Confirm the current checkout matches the inferred PR:
-   - `branch` from the helper must equal `head_ref`
-   - `git rev-parse HEAD` must equal `head_sha`
-   - if any check fails, stop and report the mismatch
+---
 
-### Phase 1: Check mergeability
+## Phase 1: Check And Resolve Merge Conflicts
 
-1. Query GitHub for the PR mergeability state:
+1. Check mergeability on GitHub:
 
 ```bash
 merge_state_json="$(gh pr view --repo "$repo" "$pr_url" --json mergeable,mergeStateStatus)"
@@ -68,43 +65,32 @@ mergeable="$(jq -r '.mergeable' <<<"$merge_state_json")"
 merge_state_status="$(jq -r '.mergeStateStatus' <<<"$merge_state_json")"
 ```
 
-2. If `mergeable=="UNKNOWN"`, wait briefly and repoll a small number of times so GitHub can finish computing mergeability.
-3. Interpret the result from GitHub:
-   - `mergeable=="MERGEABLE"`: no conflict-driven merge is needed at this stage
-   - `mergeable=="CONFLICTING"`: the PR branch conflicts with the latest base branch
-   - any other value, or a persistent `UNKNOWN`: stop and report `mergeable` and `mergeStateStatus` as blocked
+If `mergeable == "UNKNOWN"`, wait briefly and repoll a few times.
 
-### Phase 2: Resolve merge conflicts when needed
+2. Act on the result:
+   - **`MERGEABLE`**: continue to Phase 2.
+   - **`CONFLICTING`**:
+     1. Run `git fetch origin "$base_ref"` and `git merge --no-ff "origin/$base_ref"`.
+     2. Resolve conflicts with the smallest change that preserves intended PR behavior, and run minimum targeted verification.
+     3. Invoke `commit-smart` to commit and push the merge, then continue to Phase 2.
+   - **Anything else / persistent `UNKNOWN`**: stop and return `BLOCKED: merge conflict check failed | PR: <url> | Error: <mergeable / mergeStateStatus>`.
 
-Run this phase only when Phase 1 reports `mergeable=="CONFLICTING"`.
+---
 
-1. Refresh and merge the latest base branch into the PR branch:
+## Phase 2: Process Unresolved Review Comments (Once)
 
-```bash
-git fetch origin "$base_ref"
-git merge --no-ff "origin/$base_ref"
-```
+Run this phase once before the CI loop. Do not rerun it during Phase 3.
 
-2. Resolve conflicts with the smallest change that restores the intended PR behavior.
-3. Run the minimum targeted verification needed for the conflict resolution.
-4. Invoke `commit-smart` immediately to create the merge commit and push it.
-5. After `commit-smart` completes, continue to Phase 3 to process unresolved review comments.
+### 2a. Plan once
 
-### Phase 3: Process unresolved review comments once
+1. Invoke `$HOME/dotfiles/claude-skills/plan-pr-comments/SKILL.md` **once** with the validated `pr_url` and no `provided_comment_text`.
+   - Use engineering judgment to decide `reply_only` (no change needed, already handled, out of scope, or low-value nit) vs `implementation_needed` (real defect, missing test/requirement, worthwhile in-scope fix, or worthwhile `TODO`).
+2. If it returns `NOOP: no comments to address`, record 0 processed comments and jump to Phase 3.
+3. Otherwise, keep `comments_to_address` and `comment_address_plan` inside this skill. Never invoke `plan-pr-comments` again or reload threads.
 
-Run this phase once, after the mergeability check and any required merge-conflict resolution, before the Phase 4 CI loop.
+### 2b. Auto-review the plan (at most 2 rounds)
 
-#### 3a) Create the comment address plan
-
-1. Invoke the `plan-pr-comments` skill exactly once to create the initial plan. Use `$HOME/dotfiles/claude-skills/plan-pr-comments/SKILL.md` with the validated `pr_url` and no `provided_comment_text`.
-2. After the planner returns, this skill owns `comments_to_address` and `comment_address_plan` for the rest of Phase 3. Do not invoke `plan-pr-comments` again or reload the comments. Handle every automated review and revision in subsection 3b within this skill.
-3. If the planner returns `NOOP: no comments to address`, record zero processed comments and continue to Phase 4.
-
-#### 3b) Review and revise the plan at most twice
-
-Use `comment_address_plan` from subsection 3a. Run at most two review rounds.
-
-For each round, invoke:
+Run up to 2 review rounds with:
 
 ```bash
 plan_review_result="$(
@@ -115,134 +101,61 @@ plan_review_result="$(
 )"
 ```
 
-Parse `plan_review_result` as strict JSON with:
+Parse strict JSON (`status`, `comments`, `overall_explanation`, `reviewers`):
+- **Invalid JSON or `status == "blocked"`**: stop and return `BLOCKED: automatic comment plan review failed | PR: <url> | Error: <summary>`. Never implement an unreviewed plan.
+- **`status == "approved"`**: stop reviewing and keep the current plan as `reviewed_comment_address_plan`.
+- **`status == "revise"`**: revise only the plan to address every review comment while keeping one section per original item in `comments_to_address`.
+  - After round 1: run round 2.
+  - After round 2: apply the round 2 comments once, save as `reviewed_comment_address_plan`, and stop (no round 3).
 
-- `status`: `approved`, `revise`, or `blocked`
-- `comments`: concrete plan-review feedback
-- `overall_explanation`: review summary
-- `reviewers`: reviewer status map
+### 2c. Implement actionable items only
 
-Apply this control flow:
+1. Build `implementation_plan` by copying **only** the `implementation_needed` sections verbatim (heading, raw comment, decision, reasoning, plan) in original order.
+2. Silently ignore every `reply_only` section (do **not** reply, do **not** run `reply_to_review_thread.sh`, do **not** resolve the thread, do **not** include it in `implementation_plan`).
+3. Verify `implementation_plan` has zero `reply_only` sections; otherwise stop with `BLOCKED: failed to build actionable comment implementation plan | PR: <url>`.
+4. If `implementation_plan` is empty, record the reply-only count and continue to Phase 3.
+5. Otherwise, invoke `code-implement-loop --skip-full-branch-review` once with `implementation_plan` as inline input, and save its full output as `comment_implementation_result`.
+   - Do **not** block or stop here even if `comment_implementation_result` failed or blocked—carry its status/error into Phase 5 and continue to Phase 3 so CI validates the current PR head.
 
-1. If the output is invalid or `status=="blocked"`, stop and return blocked status. Do not implement an unreviewed plan.
-2. If `status=="approved"`, stop the review loop and use the current `comment_address_plan`.
-3. If `status=="revise"`, revise only the plan to address every review comment while preserving a section for every original `comments_to_address` item.
-4. After round 1, review the revised plan once more.
-5. After round 2, apply its review comments to the plan once, then stop. Do not request a third review.
+---
 
-The resulting plan is `reviewed_comment_address_plan`.
+## Phase 3: Loop `dd-gitlab/*` CI Until Green
 
-#### 3c) Ignore reply-only items and implement actionable items
+Repeat this loop until all `dd-gitlab/*` checks pass, then go to Phase 4.
 
-1. Derive `implementation_plan` by copying only the complete sections whose decision is `implementation_needed` from `reviewed_comment_address_plan`, in their original order.
-2. Preserve each copied section verbatim, including its heading, raw comment, decision, reasoning, and plan.
-3. Ignore every `reply_only` section:
-   - do not post its proposed reply
-   - do not invoke `reply_to_review_thread.sh`
-   - do not resolve its review thread
-   - do not include it in `implementation_plan`
-4. Verify that `implementation_plan` contains no `reply_only` section. If the check fails, stop and return `BLOCKED: failed to build actionable comment implementation plan | PR: <url>`.
-5. If `implementation_plan` is empty, record the reply-only count and continue to Phase 4 without invoking `code-implement-loop`.
-6. If `implementation_plan` is non-empty, invoke `code-implement-loop --skip-full-branch-review` once using the filtered plan as its direct inline implementation input and preserve its complete output as `comment_implementation_result`.
-7. Do not block or stop based on `comment_implementation_result`, including blocked, failed, or invalid output. Record its status and exact error summary for Phase 6.
-8. Continue to Phase 4 so CI validates the current PR head.
-
-### Phase 4: Run `dd-gitlab/*` CI until green
-
-Run this phase after Phase 3, including when there were no actionable review comments. Run the following loop until every `dd-gitlab/*` check has passed, then continue to Phase 5. Do not rerun Phase 3.
-
-Each iteration includes these actions:
-
-1. Refresh the checks:
+### 3a. Poll until checks are terminal
 
 ```bash
 checks_json="$(gh pr checks --repo "$repo" "$pr_url" --json name,workflow,state,bucket,link)"
-ddci_status_checks_json="$(
-  jq '
-    map(select(.name == "DDCI Status"))
-  ' <<<"$checks_json"
-)"
-dd_gitlab_checks_json="$(
-  jq '
-    map(select(.name | startswith("dd-gitlab/")))
-  ' <<<"$checks_json"
-)"
+ddci_status_checks_json="$(jq 'map(select(.name == "DDCI Status"))' <<<"$checks_json")"
+dd_gitlab_checks_json="$(jq 'map(select(.name | startswith("dd-gitlab/")))' <<<"$checks_json")"
 ```
 
-2. Before evaluating `dd-gitlab/*`, require DDCI orchestration to reach a terminal state:
-   - if there are zero `DDCI Status` checks, treat orchestration as not started yet; sleep for a fixed interval such as `60` seconds, then start the next loop iteration
-   - if any `DDCI Status` check has `bucket=="pending"`, orchestration may still publish additional `dd-gitlab/*` checks; sleep for a fixed interval such as `60` seconds, then start the next loop iteration
-   - only evaluate `dd-gitlab/*` after at least one `DDCI Status` check exists and none are pending
-   - do not declare `dd-gitlab/*` green merely because all currently visible checks passed while `DDCI Status` was absent or pending
-3. Partition the `dd-gitlab/*` checks:
-   - `pending`: `bucket=="pending"`
-   - `failed`: `bucket=="fail"` or `bucket=="cancel"`
-   - `passed`: `bucket=="pass"`
-4. If there are zero `dd-gitlab/*` checks, treat that as "jobs not started yet" rather than success. Sleep for a fixed interval such as `60` seconds, then start the next loop iteration.
-5. If any `dd-gitlab/*` checks are still pending, do not handle failures yet. Sleep for a fixed interval such as `60` seconds, then start the next loop iteration.
-6. Once DDCI is terminal and there are one or more `dd-gitlab/*` checks with zero pending `dd-gitlab/*` checks:
-   - if all `dd-gitlab/*` checks passed, skip the remaining actions in this iteration and exit the loop
-   - otherwise continue with the failure-handling actions below
-7. Split the failed `dd-gitlab/*` checks into:
-   - `fetchable_failed_jobs`: failed checks whose `link` contains `taskId=gitlab` and `taskExecutionId=`
-   - `rollup_only_failures`: failed checks such as `dd-gitlab/default-pipeline` whose link does not include a concrete `taskExecutionId=`
-8. If there are no `fetchable_failed_jobs`, stop and report blocked status with the failing rollup checks. The skill cannot fetch logs for a rollup-only failure.
-9. For each job in `fetchable_failed_jobs`:
-   - fetch the failure log with:
+- **Sleep ~60s and repoll** if any of these hold:
+  - zero `DDCI Status` checks exist, or any `DDCI Status` check has `bucket == "pending"` (orchestration may still add jobs);
+  - zero `dd-gitlab/*` checks exist, or any `dd-gitlab/*` check has `bucket == "pending"`.
+- **Exit the loop** once `DDCI Status` is terminal, at least one `dd-gitlab/*` check exists, none are pending, and all `dd-gitlab/*` checks have `bucket == "pass"`.
 
-   ```bash
-   node "$HOME/dotfiles/scripts/fetch-mosaic-ci-log.mjs" "<mosaic-link>"
-   ```
+### 3b. Inspect and classify failures
 
-   - treat the JSON returned by `fetch-mosaic-ci-log.mjs` as the source of truth for:
-     - `web_url`: the GitLab job URL
-     - `trace_file`: the local path to the fetched trace file
-   - read `trace_file` and extract:
-     - the failing Bazel target or job stage
-     - the failing test name or command when present
-     - the concrete error text or exception
-     - a concise failure summary
-     - whether the failure is likely caused by this PR
-   - classify each job as either:
-     - `likely caused by this PR`
-     - `likely not caused by this PR`
-   - treat failures like the following as `likely not caused by this PR` unless stronger evidence points to the patch:
-     - checkout/bootstrap failures before repo code executes
-     - `gitretriever fetch failed`
-     - source fetch or checkout cleanup failures
-     - runner or CI environment bootstrap failures
-     - truncated logs with no concrete repo target, test, or command failure visible
+1. Partition failed checks (`bucket == "fail"` or `"cancel"`) into:
+   - `fetchable_failed_jobs`: `link` contains both `taskId=gitlab` and `taskExecutionId=`
+   - `rollup_only_failures`: checks without `taskExecutionId=` (such as `dd-gitlab/default-pipeline`)
+2. If `fetchable_failed_jobs` is empty, stop with `BLOCKED: rollup-only dd-gitlab failure without fetchable jobs | PR: <url>`.
+3. For each job in `fetchable_failed_jobs`:
+   - Fetch the log with `node "$HOME/dotfiles/scripts/fetch-mosaic-ci-log.mjs" "<mosaic-link>"` (source of truth for `web_url` and `trace_file`).
+   - Read `trace_file` and extract: failing Bazel target or stage, failing test/command, concrete error/exception, and a concise summary.
+   - Classify the job as **`likely caused by this PR`** or **`likely not caused by this PR`**. Treat these as `likely not caused by this PR` unless stronger evidence points to the PR:
+     - checkout/bootstrap or runner environment failures before repo code runs
+     - `gitretriever fetch failed` or source fetch / checkout cleanup failures
+     - truncated logs with no concrete repo target, test, or command failure
 
-10. If **any** job in `fetchable_failed_jobs` is classified as `likely not caused by this PR`, do not invoke `code-implement-loop` yet. Remediate against the freshest base branch first:
-   - run:
+### 3c. Remediate and re-poll
 
-   ```bash
-   git fetch origin "$base_ref"
-   ```
-
-   - if the fetch fails, stop and report blocked status
-   - if the current branch already contains the freshly fetched `origin/$base_ref`, stop and report blocked status rather than retrying CI unchanged
-   - otherwise merge the freshly fetched base:
-
-   ```bash
-   git merge --no-ff "origin/$base_ref"
-   ```
-
-   - if the merge conflicts, resolve them with the smallest change that restores intended PR behavior
-   - run the minimum targeted verification needed for the merge or conflict resolution
-   - invoke `commit-smart` immediately to create or push the merge result
-   - after `commit-smart` completes, sleep for a fixed interval such as `60` seconds, then start the next loop iteration.
-
-11. Hand off `fetchable_failed_jobs` that are still classified as `likely caused by this PR` to `code-implement-loop`. The handoff must include, for each such job:
-
-- the PR URL
-- the GitLab job URL from `web_url`
-- the local trace file path from `trace_file`
-- the failure summary extracted from the trace
-
-12. Invoke `code-implement-loop --skip-full-branch-review` with that raw failure context as the entire implementation scope.
-13. If `code-implement-loop` returns blocked status, propagate it and stop.
-14. If `code-implement-loop` succeeds, start the next iteration of this CI loop and repoll the `dd-gitlab/*` checks.
+| Classification | Action |
+| --- | --- |
+| **Any job is `likely not caused by this PR`** | Refresh base first (do **not** run `code-implement-loop` yet): run `git fetch origin "$base_ref"` (stop as `BLOCKED` on failure). If the branch already contains `origin/$base_ref`, stop with `BLOCKED: external-looking dd-gitlab failure but branch already includes latest base | PR: <url>`. Otherwise run `git merge --no-ff "origin/$base_ref"`, resolve any conflict minimally, run minimum verification, run `commit-smart`, sleep ~60s, and re-poll. |
+| **All remaining jobs are `likely caused by this PR`** | Invoke `code-implement-loop --skip-full-branch-review` with the raw failure context (PR URL, `web_url`, `trace_file`, and failure summary for each job) as the entire scope. If it blocks, stop with `BLOCKED: CI code-implement-loop failed | PR: <url> | Error: <summary>`. If it succeeds, re-poll CI. |
 
 Example handoff to `code-implement-loop`:
 
@@ -254,25 +167,28 @@ Fix the failing dd-gitlab CI jobs for PR https://github.com/DataDog/dd-source/pu
   GitLab job: https://gitlab.ddbuild.io/DataDog/dd-source/-/jobs/1620901756
   Trace file: /tmp/mosaic-ci-1620901756/job-1620901756.log
   Summary: //domains/assistant/apps/apis/assistant_api:py_default_test failed because test_background_worker.py::test_run_command_agent_populates_background_worker_payload raised TypeError: object MagicMock can't be used in 'await' expression
-
 ```
 
-### Phase 5: Update PR body
+---
 
-If this `babysit-pr` run did not make any code changes, skip this phase without invoking `pr-body` and continue to Phase 6.
+## Phase 4: Update PR Body
 
-After all `dd-gitlab/*` checks pass, invoke the `pr-body` skill at `$HOME/dotfiles/claude-skills/pr-body/SKILL.md` with `pr_url`.
+- If this `babysit-pr` run made **no code changes**, skip this phase and go to Phase 5.
+- Otherwise, invoke `$HOME/dotfiles/claude-skills/pr-body/SKILL.md` with `pr_url`.
+- Treat `UPDATED` and `SKIPPED` as success; stop on `BLOCKED`.
 
-Treat `UPDATED` and `SKIPPED` results from `pr-body` as successful completion of this phase. Treat `BLOCKED` as a blocked status and stop.
+---
 
-### Phase 6: Return final status
+## Phase 5: Return Final Status
 
-Use one of:
-
+### Success (choose one)
 - `SUCCESS: review comments processed (<actionable-count> actionable, <reply-only-count> reply-only ignored), dd-gitlab checks green, and PR body updated | PR: <url>`
 - `SUCCESS: review comments processed (<actionable-count> actionable, <reply-only-count> reply-only ignored), dd-gitlab checks green, and PR body left unchanged because existing body is unmarked | PR: <url>`
 - `SUCCESS: review comments processed (<actionable-count> actionable, <reply-only-count> reply-only ignored), dd-gitlab checks green, and PR body update skipped because no code changes were made | PR: <url>`
-- If `code-implement-loop` was invoked for review comments, append `| Comment implementation result: <status and exact error summary, if any>` to the selected success status. Never convert that result into blocked status.
+
+If `code-implement-loop` ran for review comments in Phase 2c, append `| Comment implementation result: <status and exact error summary, if any>` (never convert that into `BLOCKED`).
+
+### Blocked
 - `BLOCKED: merge conflict check failed | PR: <url> | Error: <summary>`
 - `BLOCKED: automatic comment plan review failed | PR: <url> | Error: <summary>`
 - `BLOCKED: failed to build actionable comment implementation plan | PR: <url>`

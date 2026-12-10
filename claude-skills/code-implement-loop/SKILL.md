@@ -1,13 +1,13 @@
 ---
 name: code-implement-loop
-description: "Implement an approved plan through a deterministic review loop. Select this skill automatically for 'implement it' requests only inside `~/dd` (or its resolved absolute path). Outside `~/dd`, use it only when the user explicitly invokes `code-implement-loop` or another skill delegates work to it. Accept a prior plan, a `.md` plan file, or inline implementation instructions. In dd scope, commit and run PR review workflows; outside dd scope, leave reviewed changes uncommitted."
+description: "Implement an approved plan through a deterministic review loop. Select this skill automatically for 'implement it' requests only inside `~/dd` (or its resolved absolute path). Outside `~/dd`, use it only when the user explicitly invokes `code-implement-loop` or another skill delegates work to it. Accept a prior plan, a `.md` plan file, or inline implementation instructions. In dd scope, commit, run full-branch review, and run `babysit-pr` unless `--skip-full-branch-review` is passed; outside dd scope, leave reviewed changes uncommitted."
 ---
 
 # Code Implement Loop
 
 ## Overview
 
-Implement a task in a deterministic sequence: plan intake (`.md` file or direct user instructions) -> branch-scoped plan recording -> TODO breakdown -> implementation (uncommitted) -> uncommitted change review/fix loop -> conditional `commit-smart` when `in_dd_scope=true` -> optional full-branch review through `full-branch-review`.
+Implement a task in a deterministic sequence: plan intake (`.md` file or direct user instructions) -> branch-scoped plan recording -> TODO breakdown -> implementation (uncommitted) -> uncommitted change review/fix loop -> conditional `commit-smart` when `in_dd_scope=true` -> optional post-commit PR loop (`full-branch-review`, then `babysit-pr`) unless `--skip-full-branch-review` is passed.
 
 ## Hard Rules
 
@@ -78,7 +78,7 @@ Before applying loop control, filter `review_result.findings` against `review_pl
 
 ### 2) Input contract
 
-Accept the optional `--skip-full-branch-review` control flag before the implementation source. Set `skip_full_branch_review=true` when it is present. Otherwise, set `skip_full_branch_review=false`.
+Accept the optional `--skip-full-branch-review` control flag before the implementation source. Set `skip_full_branch_review=true` when it is present. Otherwise, set `skip_full_branch_review=false`. When `skip_full_branch_review=true`, skip Step 7 (`full-branch-review` and `babysit-pr`) so callers such as `babysit-pr` never trigger recursive PR loops.
 
 Accept one of the following as the implementation source:
 
@@ -212,20 +212,25 @@ Rules:
 - If finalizing the pending plan fails, report blocked status and do not start full branch review because the current plan would be missing from its intent context.
 - Outside dd scope, do not invoke `commit-smart`, do not create or update a PR, and report success once the reviewed patch is complete.
 
-### 7) Run Full Branch Review In DD Scope
+### 7) Run Full Branch Review And Babysit PR In DD Scope
 
-If `skip_full_branch_review=true`, do not invoke `full-branch-review`. Continue directly to Step 8.
+If `skip_full_branch_review=true`, skip this entire step and continue directly to Step 8.
 
-Otherwise, invoke the `full-branch-review` skill without `--skip-pr-comment` and wait for it to finish.
+Otherwise, run these two substeps in order:
 
-Always continue to Step 8 after it returns. If the skill invocation fails or reports blocked status, save its exact error summary in `full_branch_review_error` for the final status. Do not retry or otherwise act on its result in this workflow.
+1. **Full branch review:** invoke the `full-branch-review` skill without `--skip-pr-comment` and wait for it to finish.
+   - If it fails or reports blocked status, save its exact error summary in `full_branch_review_error` for the final status. Do not retry it; continue to substep 2.
+2. **Babysit PR:** invoke the `babysit-pr` skill at `$HOME/dotfiles/claude-skills/babysit-pr/SKILL.md` once and wait for it to finish. This processes unresolved PR comments (including any inline comments posted in substep 1), drives `dd-gitlab/*` CI to green, and refreshes the PR body if code changed.
+   - Recursion guard: `babysit-pr` always invokes `code-implement-loop --skip-full-branch-review`, which skips Step 7 so it can never re-enter `babysit-pr`.
+   - If `babysit-pr` succeeds, continue to Step 8.
+   - If `babysit-pr` fails or returns `BLOCKED`, stop and report blocked status with its exact error summary (and append `| Warning: full branch review failed: {exact error summary}` if `full_branch_review_error` is non-empty).
 
 ### 8) Return final status
 
 Success format:
 
-- In dd scope: `SUCCESS: Implementation complete, uncommitted change review completed, full branch review attempted | PR: {url}`
-- In dd scope with `skip_full_branch_review=true`: `SUCCESS: Implementation complete, uncommitted change review completed, full branch review skipped | PR: {url}`
+- In dd scope: `SUCCESS: Implementation complete, uncommitted change review completed, full branch review attempted, babysit-pr completed | PR: {url}`
+- In dd scope with `skip_full_branch_review=true`: `SUCCESS: Implementation complete, uncommitted change review completed, full branch review and babysit-pr skipped | PR: {url}`
 - Outside dd scope: `SUCCESS: Implementation complete, uncommitted change review completed | PR: none`
 - If the uncommitted change review continued after 2 rounds without approval, append: `| Uncommitted change findings: {summary} | Attempts: {summary}`
 - If `full_branch_review_error` is non-empty, append: `| Warning: full branch review failed: {exact error summary}`
@@ -233,4 +238,5 @@ Success format:
 
 Blocked format:
 
-`BLOCKED: commit-smart failed | PR: {url} | Error: {summary} | Attempts: {summary}`
+- `BLOCKED: commit-smart failed | PR: {url} | Error: {summary} | Attempts: {summary}`
+- `BLOCKED: babysit-pr failed | PR: {url} | Error: {summary}`

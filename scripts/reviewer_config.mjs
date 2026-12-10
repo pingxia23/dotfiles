@@ -4,7 +4,7 @@ export const REVIEWER_MODELS = Object.freeze({
   gpt: Object.freeze({
     provider: "openai",
     model: "gpt-6-astra",
-    thinking: "medium",
+    thinking: "low",
   }),
   claude: Object.freeze({
     provider: "ai-gw-anthropic-1m",
