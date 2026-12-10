@@ -1,3 +1,6 @@
 .DS_Store
 implementation_plan/
 **/*.log
+# `workspaces dotfiles sync` runs `ln -sfn <workspaces-dotfiles folder> ~/dotfiles`.
+# ~/dotfiles is this clone (a real directory), so ln adds this link inside it.
+/ping.xia

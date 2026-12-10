@@ -1,0 +1,16 @@
+# Git settings for ~/dd/dd-source only, on the Mac and Linux workspaces.
+# install.sh includes this file from ~/dd/dd-source/.git/config. dd-source's
+# own .git-shared-config already sets fsmonitor, manyFiles and fetch.prune.
+
+# Fetch only main and your own branches instead of every branch. install.sh
+# removes dd-source's default fetch-everything rule, which an include cannot do.
+[remote "origin"]
+	fetch = +refs/heads/main:refs/remotes/origin/main
+	fetch = +refs/heads/ping.xia/*:refs/remotes/origin/ping.xia/*
+
+[maintenance]
+	auto = false
+	strategy = geometric
+
+[ddsource "hooks.pre-push"]
+	gazelle = true

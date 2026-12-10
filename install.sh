@@ -119,28 +119,6 @@ install_pi() {
   echo "Pi coding agent installed successfully"
 }
 
-# Install or update the standalone Codex CLI
-install_codex() {
-  if [[ "$OSTYPE" == "darwin"* ]] || [[ "$OSTYPE" == "linux-gnu"* ]]; then
-    echo "Installing standalone Codex CLI..."
-    curl -fsSL https://chatgpt.com/codex/install.sh | sh
-    echo "Codex CLI installed successfully"
-  else
-    echo "Unsupported OS. Please install Codex manually."
-  fi
-}
-
-# Install the native Claude Code CLI if not already installed
-install_claude_code() {
-  if command_exists claude; then
-    echo "Claude Code is already installed"
-    return 0
-  fi
-
-  echo "Installing Claude Code CLI..."
-  curl -fsSL https://claude.ai/install.sh | bash
-  echo "Claude Code installed successfully"
-}
 
 # Install uv (Python package manager)
 install_uv_uvx() {
@@ -236,50 +214,6 @@ EOF
   echo "direnv whitelist configured (auto-allows all .envrc files under $DD_PARENT)"
 }
 
-# Install Rust and Cargo if not already installed
-install_cargo() {
-  if ! command_exists cargo || ! command_exists rustc; then
-    echo "Installing Rust and Cargo..."
-
-    # The official way to install Rust is through rustup
-    if ! command_exists rustup; then
-      echo "Installing rustup..."
-
-      # Using the official rustup installer
-      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-
-      # Source cargo environment to make cargo available in current shell
-      source "$HOME/.cargo/env"
-
-      echo "Rust and Cargo installed successfully"
-    else
-      # If rustup is installed but cargo/rustc aren't, update rustup
-      echo "Updating rustup..."
-      rustup update
-    fi
-
-    # Add Cargo's bin directory to PATH in shell configs if not already added (idempotent)
-    CARGO_ENV_LINE='source "$HOME/.cargo/env"'
-
-    if [[ -f "$HOME/.zshrc" ]]; then
-      if ! grep -q ".cargo/env" "$HOME/.zshrc"; then
-        echo "" >> "$HOME/.zshrc"
-        echo "# Rust/Cargo environment" >> "$HOME/.zshrc"
-        echo "$CARGO_ENV_LINE" >> "$HOME/.zshrc"
-        echo "Added Cargo environment to .zshrc"
-      fi
-    fi
-  else
-    echo "Rust and Cargo are already installed"
-
-    # Update if already installed
-    if command_exists rustup; then
-      echo "Checking for Rust updates..."
-      rustup update
-    fi
-  fi
-}
-
 # Setup Vim configuration
 setup_vim() {
   echo "Setting up Vim configuration..."
@@ -307,6 +241,28 @@ setup_vim() {
   echo "Vim plugins installed"
 }
 
+# Linux workspaces: load Oh My Zsh plugins from zshrc.plugins instead of the
+# plugins=(...) line that the Oh My Zsh installer writes into ~/.zshrc.
+setup_zsh_plugins_line() {
+  if [[ "$OSTYPE" != "linux-gnu"* ]] || [ ! -f "$HOME/.zshrc" ]; then
+    return 0
+  fi
+
+  local plugins_line='source "$HOME/dotfiles/zshrc.plugins"'
+  if grep -Fqx "$plugins_line" "$HOME/.zshrc"; then
+    echo "  zshrc.plugins already sourced in .zshrc"
+  elif grep -q '^plugins=(.*)$' "$HOME/.zshrc"; then
+    local tmp
+    tmp=$(mktemp)
+    awk -v line="$plugins_line" '!done && /^plugins=\(.*\)$/ { print line; done = 1; next } { print }' "$HOME/.zshrc" > "$tmp"
+    cat "$tmp" > "$HOME/.zshrc"
+    rm -f "$tmp"
+    echo "  Replaced plugins=(...) in .zshrc with zshrc.plugins"
+  else
+    echo "  No one-line plugins=(...) in .zshrc; add this line before oh-my-zsh.sh: $plugins_line"
+  fi
+}
+
 # Setup dd-source local configurations
 setup_dd_source() {
   DD_SOURCE_DIR="$HOME/dd/dd-source"
@@ -320,12 +276,10 @@ setup_dd_source() {
   echo "Setting up dd-source local configurations..."
 
   # Create directories
-  mkdir -p "$DD_SOURCE_DIR/.vscode"
   mkdir -p "$DD_SOURCE_DIR/.git/hooks"
 
   # Symlinked files (auto-sync with dotfiles repo)
   create_symlink "$DOTFILES_DIR/dd-source/.envrc" "$DD_SOURCE_DIR/.envrc"
-  create_symlink "$DOTFILES_DIR/dd-source/.vscode/settings.json" "$DD_SOURCE_DIR/.vscode/settings.json"
 
   # Symlink pre-commit hook
   if [ -d "$DD_SOURCE_DIR/.git" ] && [ -f "$DOTFILES_DIR/dd-source/.git-hooks/pre-commit" ]; then
@@ -336,6 +290,13 @@ setup_dd_source() {
   # direnv allow (idempotent)
   if command_exists direnv; then
     (cd "$DD_SOURCE_DIR" && direnv allow)
+  fi
+
+  # dd-source-only Git settings. git/dd-source.gitconfig adds narrow fetch
+  # rules; remove the default fetch-everything rule, which an include cannot do.
+  if [ -d "$DD_SOURCE_DIR/.git" ]; then
+    git -C "$DD_SOURCE_DIR" config --local --unset-all remote.origin.fetch '^\+refs/heads/\*:refs/remotes/origin/\*$' || true
+    add_git_include "$DOTFILES_DIR/git/dd-source.gitconfig" -C "$DD_SOURCE_DIR" config --local
   fi
 
   echo "dd-source local configurations installed"
@@ -379,15 +340,41 @@ install_vscode_extensions() {
   echo "VSCode extensions done"
 }
 
-# Setup Git configuration (only if not already configured)
-setup_gitconfig_if_not_exist() {
-  if [ ! -f "$HOME/.gitconfig" ]; then
-    echo "Setting up Git configuration..."
-    cp "$DOTFILES_DIR/gitconfig" "$HOME/.gitconfig"
-    echo "Copied gitconfig to ~/.gitconfig"
+# add_git_include FILE GIT_ARGS...: add `include.path FILE` once to the config
+# that GIT_ARGS selects (for example `config --global`).
+add_git_include() {
+  local file="$1"; shift
+  if git "$@" --get-all include.path 2>/dev/null | grep -Fqx "$file"; then
+    echo "  $file already included"
   else
-    echo "~/.gitconfig already exists, skipping..."
+    git "$@" --add include.path "$file"
+    echo "  Included $file"
   fi
+}
+
+# Linux workspaces: push this personal repo with the pingxia23 account.
+# The ddoghq login (an Enterprise Managed User) cannot push to personal repos.
+setup_dotfiles_push() {
+  if [[ "$OSTYPE" != "linux-gnu"* ]]; then
+    return 0
+  fi
+
+  local origin
+  origin=$(git -C "$DOTFILES_DIR" remote get-url origin 2>/dev/null || true)
+  case "$origin" in
+    *pingxia23/dotfiles*) ;;
+    *)
+      echo "  ~/dotfiles is not a pingxia23/dotfiles clone, skipping push setup..."
+      return 0
+      ;;
+  esac
+
+  # Keep "pingxia23@" in the URL so Git asks the helper for that account.
+  git -C "$DOTFILES_DIR" remote set-url origin "https://pingxia23@github.com/pingxia23/dotfiles.git"
+  git -C "$DOTFILES_DIR" config --local --unset-all credential.helper || true
+  git -C "$DOTFILES_DIR" config --local --add credential.helper ""
+  git -C "$DOTFILES_DIR" config --local --add credential.helper "!$DOTFILES_DIR/bin/gh-personal auth git-credential"
+  echo "  Configured ~/dotfiles to push as pingxia23"
 }
 
 # Install GitHub CLI if not already installed
@@ -471,17 +458,13 @@ else
   echo "zsh-syntax-highlighting is already installed"
 fi
 
+setup_zsh_plugins_line
+
 # Install Node.js 22+ if needed
 install_nodejs
 
 # Install Pi coding agent
 install_pi
-
-# Install Codex CLI
-install_codex
-
-# Install Claude Code
-install_claude_code
 
 # Install uv
 install_uv_uvx
@@ -491,9 +474,6 @@ install_direnv
 
 # Setup direnv whitelist for DataDog repos
 setup_direnv_whitelist
-
-# Install Rust and Cargo
-install_cargo
 
 # Install GitHub CLI
 install_gh
@@ -505,7 +485,8 @@ setup_vim
 create_symlink "$DOTFILES_DIR/tmux.conf" "$HOME/.tmux.conf"
 
 # Setup Git configuration
-setup_gitconfig_if_not_exist
+add_git_include "$DOTFILES_DIR/git/global.gitconfig" config --global
+setup_dotfiles_push
 
 # Setup dd-source local configurations
 setup_dd_source
@@ -539,22 +520,26 @@ else
   echo "  claude-skills directory not found in dotfiles directory"
 fi
 
-if [ -f "$DOTFILES_DIR/codex-config.toml" ]; then
-  create_symlink "$DOTFILES_DIR/codex-config.toml" "$HOME/.codex/config.toml"
-else
-  echo "  codex-config.toml not found in dotfiles directory"
-fi
+# Linux workspaces configure Codex for the AI gateway, and this config.toml
+# would replace that setup. Link Codex config and hooks on macOS only.
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  if [ -f "$DOTFILES_DIR/codex-config.toml" ]; then
+    create_symlink "$DOTFILES_DIR/codex-config.toml" "$HOME/.codex/config.toml"
+  else
+    echo "  codex-config.toml not found in dotfiles directory"
+  fi
 
-if [ -d "$DOTFILES_DIR/codex-hooks" ]; then
-  create_symlink "$DOTFILES_DIR/codex-hooks" "$HOME/.codex/hooks"
-else
-  echo "  codex-hooks directory not found in dotfiles directory"
-fi
+  if [ -d "$DOTFILES_DIR/codex-hooks" ]; then
+    create_symlink "$DOTFILES_DIR/codex-hooks" "$HOME/.codex/hooks"
+  else
+    echo "  codex-hooks directory not found in dotfiles directory"
+  fi
 
-if [ -f "$DOTFILES_DIR/codex-hooks/hooks.json" ]; then
-  create_symlink "$DOTFILES_DIR/codex-hooks/hooks.json" "$HOME/.codex/hooks.json"
-else
-  echo "  codex-hooks/hooks.json not found in dotfiles directory"
+  if [ -f "$DOTFILES_DIR/codex-hooks/hooks.json" ]; then
+    create_symlink "$DOTFILES_DIR/codex-hooks/hooks.json" "$HOME/.codex/hooks.json"
+  else
+    echo "  codex-hooks/hooks.json not found in dotfiles directory"
+  fi
 fi
 
 # Setup Claude Code configuration (symlinked)

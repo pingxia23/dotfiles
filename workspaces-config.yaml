@@ -1,0 +1,4 @@
+# Defaults for the workspaces CLI on the laptop (~/.config/datadog/workspaces/config.yaml).
+# Flags passed to `workspaces create` override these values.
+region: us-east-1
+shell: zsh

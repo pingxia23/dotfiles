@@ -1,29 +1,40 @@
-[user]
-	email = ping.xia@datadoghq.com
-	name = Ping Xia
+# Git settings for every repository, on the Mac and Linux workspaces.
+# install.sh includes this file from ~/.gitconfig. Identity, signing and URL
+# rewrites stay in ~/.gitconfig, which Workspaces writes on Linux and which
+# already exists on the Mac.
 [alias]
 	repush = "!f() { \\\n  git add --all; \\\n  git commit --amend --no-edit; \\\n  git push origin $(git symbolic-ref --short HEAD) \"$@\"; \\\n}; f"
+	uncommit = reset --soft HEAD^
+
 [push]
 	autoSetupRemote = true
 	default = current
+
+[remote]
+	pushDefault = origin
+
 [pager]
 	branch = false
-[url "git@github.com:"]
-	insteadOf = https://github.com/
-	insteadOf = git://github.com/
+
 [diff]
 	tool = vimdiff
+
 [difftool "vimdiff"]
 	cmd = vimdiff $LOCAL $REMOTE
+
 [merge]
 	tool = vimdiff
+
 [mergetool "vimdiff"]
 	cmd = vimdiff $MERGED
 	trustExitCode = true
+
 [fetch]
 	parallel = 8
 	prune = false
+
 [pull]
 	ff = only
+
 [advice]
 	detachedHead = false
