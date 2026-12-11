@@ -41,17 +41,10 @@ if [[ -z "$repo" || "$repo" != */* ]]; then
   fail "Unable to resolve owner/repo from origin URL: $origin_url"
 fi
 
-dd_root=""
-if [[ -d "$HOME/dd" ]]; then
-  dd_root="$(cd "$HOME/dd" && pwd -P)"
-fi
-
 in_dd_scope="false"
-if [[ -n "$dd_root" ]]; then
-  case "$worktree_root" in
-    "$dd_root"|"$dd_root"/*) in_dd_scope="true" ;;
-  esac
-fi
+case "$repo" in
+  DataDog/*|datadog/*|ddoghq/*|ddoghq-sandbox/*) in_dd_scope="true" ;;
+esac
 
 emit "inside_worktree" "$inside_worktree"
 emit "worktree_root" "$worktree_root"

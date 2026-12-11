@@ -1,6 +1,6 @@
 ---
 name: code-implement-loop
-description: "Implement an approved plan through a deterministic review loop. Select this skill automatically for 'implement it' requests only inside `~/dd` (or its resolved absolute path). Outside `~/dd`, use it only when the user explicitly invokes `code-implement-loop` or another skill delegates work to it. Accept a prior plan, a `.md` plan file, or inline implementation instructions. In dd scope, commit, run full-branch review, and run `babysit-pr` unless `--skip-full-branch-review` is passed; outside dd scope, leave reviewed changes uncommitted."
+description: "Implement an approved plan through a deterministic review loop. Select this skill automatically for 'implement it' requests only when `$HOME/dotfiles/scripts/git-context.sh` reports `in_dd_scope=true`. Outside dd scope, use it only when the user explicitly invokes `code-implement-loop` or another skill delegates work to it. Accept a prior plan, a `.md` plan file, or inline implementation instructions. In dd scope, commit, run full-branch review, and run `babysit-pr` unless `--skip-full-branch-review` is passed; outside dd scope, leave reviewed changes uncommitted."
 ---
 
 # Code Implement Loop
@@ -12,7 +12,7 @@ Implement a task in a deterministic sequence: plan intake (`.md` file or direct 
 ## Hard Rules
 
 - First, review the `# Global Rules` from your memory file and apply them before the skill-specific rules below.
-- Routing guard: outside `~/dd` (or its resolved absolute path), do not use this skill for a generic implementation request. Continue only when the user explicitly invoked `code-implement-loop` or another skill explicitly delegated work to it.
+- Routing guard: run `$HOME/dotfiles/scripts/git-context.sh` to determine `in_dd_scope`. When `in_dd_scope!=true` (or the directory is not a Git repository), do not use this skill for a generic implementation request; continue only when the user explicitly invoked `code-implement-loop` or another skill explicitly delegated work to it.
 - Never use destructive cleanup commands (`git reset --hard`, `git checkout -- .`, `git clean -fd`).
 - Approval definition: `approval` means the reviewer script returns `status="approved"`, never user confirmation.
 - Stop and notify user whenever bzl command waits for OIDC device auth

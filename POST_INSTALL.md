@@ -54,23 +54,17 @@ On your laptop:
 
 ```bash
 workspaces create <my-workspace> --repo ddoghq/dd-source
+wmux manage auth <my-workspace>
+wmux auth github-workspace-login --workspace <my-workspace>
 ```
 
-```bash
-workspaces force-auth <my-workspace>
-```
-
-`workspaces create` sets up commit signing. `force-auth` refreshes GitHub
-tokens and Vault sessions (credentials for internal services) and sets up
-`gh-shim`, which selects the correct GitHub account for each organization.
-Follow the login prompts with the employee account `ping-xia_ddog` for
-`ddoghq`, and the personal account `pingxia23` for `DataDog`. Rerun it when
-authentication expires. The Pi shortcuts in `zshrc` also run it through
-`agent_auth` before they start Pi.
-
-`force-auth` finds the GitHub organizations to log in to from the repositories
-directly under `~/dd`, such as `~/dd/dd-source` (`ddoghq`) and `~/dd/devtools`
-(`DataDog`). Workspaces clones both by default.
+`workspaces create` provisions the workspace and sets up commit signing
+(approve the 1Password prompt on your laptop). `wmux manage auth` enrolls the
+workspace in `wmux`: it installs `wmuxd`, projects GitHub CLI tokens for
+`ddoghq` (`ping-xia_ddog`) and `DataDog` (`pingxia23`), switches Git transport
+to HTTPS, starts the workspace's `ddtool` Ticino session, and configures MCP
+proxies. Do not run `workspaces force-auth` on a `wmux`-managed workspace
+because it conflicts with `wmux` Ticino auth.
 
 ## Inside the workspace
 

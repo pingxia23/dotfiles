@@ -68,15 +68,15 @@ export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/dotfiles/bin:$PATH"
 
 
-alias pi_gpt='agent_auth && pi --provider openai --model gpt-6-astra --thinking high'
+alias pi_gpt='pi --provider openai --model gpt-6-astra --thinking high'
 
-alias pi_claude='agent_auth && pi --provider ai-gw-anthropic-1m --model anthropic/claude-opus-5-5 --thinking high'
+alias pi_claude='pi --provider ai-gw-anthropic-1m --model anthropic/claude-opus-5-5 --thinking high'
 
-alias pi_google='agent_auth && pi --provider ai-gw-google --model gemini-4-neon --thinking high'
+alias pi_google='pi --provider ai-gw-google --model gemini-4-neon --thinking high'
 
 export MCP_OAUTH_CALLBACK_PORT=41111
 
-if command -v codex >/dev/null 2>&1; then
+if (( $+functions[compdef] )) && command -v codex >/dev/null 2>&1; then
   _codex_bin="${commands[codex]:A}"
   _codex_comp_cache="${XDG_CACHE_HOME:-$HOME/.cache}/codex_completion.zsh"
   if [[ ! -s "$_codex_comp_cache" || "$_codex_bin" -nt "$_codex_comp_cache" ]]; then
@@ -89,6 +89,99 @@ fi
 
 
 ######################## functions ###################
+
+_delete-branch-artifacts() {
+  local branch="$1"
+
+  if [[ -d "$DD_SOURCE_ROOT" ]] && git -C "$DD_SOURCE_ROOT" show-ref --verify --quiet "refs/heads/$branch"; then
+    if ! git -C "$DD_SOURCE_ROOT" branch -D "$branch"; then
+      echo "Local branch '$branch' was not deleted"
+    fi
+  fi
+
+  local plan_script="$HOME/dotfiles/claude-skills/code-implement-loop/scripts/implementation_plan_history.mjs"
+  if [[ -f "$plan_script" && -d "$DD_SOURCE_ROOT" ]] && command -v node >/dev/null 2>&1; then
+    if ! node "$plan_script" delete \
+      --worktree-root "$DD_SOURCE_ROOT" \
+      --branch "$branch" >/dev/null; then
+      echo "Implementation plan metadata for '$branch' was not deleted"
+    fi
+  fi
+}
+
+# Delete Bazel output bases for the given worktree paths, or any orphaned
+# output base whose worktree directory no longer exists when called with no args.
+prune-bazel-worktrees() {
+  local -a expected_paths=("$@")
+  local deleted=0
+  local search_root=""
+  local marker=""
+  local output_base=""
+  local workspace_path=""
+  local expected_path=""
+  local should_delete=0
+
+  for search_root in "$HOME/.cache/bazel" "$HOME/Library/Caches/bazel"; do
+    [[ -d "$search_root" ]] || continue
+    while IFS= read -r -d '' marker; do
+      workspace_path="$(cat "$marker" 2>/dev/null || true)"
+      [[ -n "$workspace_path" ]] || continue
+      should_delete=0
+      if (( ${#expected_paths[@]} == 0 )); then
+        [[ ! -e "$workspace_path" ]] && should_delete=1
+      else
+        for expected_path in "${expected_paths[@]}"; do
+          if [[ "$workspace_path" == "$expected_path" ]]; then
+            should_delete=1
+            break
+          fi
+        done
+      fi
+      (( should_delete )) || continue
+      output_base="$(dirname "$marker")"
+      chmod -R u+w "$output_base" 2>/dev/null || true
+      rm -rf -- "$output_base"
+      echo "Deleted Bazel output base: $output_base"
+      deleted=$((deleted + 1))
+    done < <(find "$search_root" -mindepth 2 -maxdepth 3 -type f -name DO_NOT_BUILD_HERE -print0 2>/dev/null)
+  done
+
+  if (( deleted == 0 )); then
+    if (( ${#expected_paths[@]} > 0 )); then
+      echo "No Bazel output base found for: ${expected_paths[1]}"
+    else
+      echo "No orphaned Bazel output bases found"
+    fi
+  fi
+}
+
+wcreate() {
+  local feature="${1#ping.xia/}"
+  local ws="${2:-${WORKSPACE_NAME:-ping-xia}}"
+  [[ -n "$feature" ]] || { echo "Usage: wcreate <feature-name> [workspace]"; return 1; }
+  wmux create "ping.xia/$feature" --repo dd-source --workspace "$ws"
+}
+
+wdelete() {
+  local feature="${1#ping.xia/}"
+  local ws="${2:-${WORKSPACE_NAME:-ping-xia}}"
+  [[ -n "$feature" ]] || { wmux delete; return $?; }
+
+  local branch="ping.xia/$feature"
+  local target="${ws}:dd-source:${branch}"
+
+  read -q "REPLY?Delete $target (worktree, branch, plan metadata, Bazel cache)? [y/N] " || { echo; return 0; }
+  echo
+
+  wmux delete "$target" --yes || return $?
+  for _ in {1..30}; do
+    wmux list --workspace "$ws" 2>/dev/null | grep -Fxq "$target" || break
+    sleep 1
+  done
+
+  ssh -o ForwardAgent=no "workspace-${ws}" \
+    zsh -c 'source "$HOME/dotfiles/zshrc" && _delete-branch-artifacts "$1" && prune-bazel-worktrees' _ "$branch"
+}
 
 create-worktree() {
   local feature="$1"
@@ -170,46 +263,10 @@ delete-worktree() {
     if ! git -C "$DD_SOURCE_ROOT" worktree remove --force "$target"; then
       return 1
     fi
-    if git -C "$DD_SOURCE_ROOT" show-ref --verify --quiet "refs/heads/$branch"; then
-      if ! git -C "$DD_SOURCE_ROOT" branch -D "$branch"; then
-        echo "Local branch '$branch' was not deleted"
-      fi
-    fi
-    if ! node "$HOME/dotfiles/claude-skills/code-implement-loop/scripts/implementation_plan_history.mjs" delete \
-      --worktree-root "$DD_SOURCE_ROOT" \
-      --branch "$branch" >/dev/null; then
-      echo "Implementation plan metadata for '$branch' was not deleted"
-    fi
+    _delete-branch-artifacts "$branch"
   fi
 
-  # Delete Bazel output bases that belong to this worktree.
-  local deleted=0
-  local search_root=""
-  local marker=""
-  local output_base=""
-  local workspace_path=""
-  local expected_workspace_path=""
-  local matches_target=0
-  for search_root in "$HOME/.cache/bazel" "$HOME/Library/Caches/bazel"; do
-    [[ -d "$search_root" ]] || continue
-    while IFS= read -r -d '' marker; do
-      workspace_path="$(cat "$marker" 2>/dev/null || true)"
-      matches_target=0
-      for expected_workspace_path in "${workspace_targets[@]}"; do
-        if [[ "$workspace_path" == "$expected_workspace_path" ]]; then
-          matches_target=1
-          break
-        fi
-      done
-      [[ "$matches_target" == "1" ]] || continue
-      output_base="$(dirname "$marker")"
-      chmod -R u+w "$output_base" 2>/dev/null || true
-      rm -rf -- "$output_base"
-      echo "Deleted Bazel output base: $output_base"
-      deleted=$((deleted + 1))
-    done < <(find "$search_root" -mindepth 2 -maxdepth 3 -type f -name DO_NOT_BUILD_HERE -print0 2>/dev/null)
-  done
-  ((deleted > 0)) || echo "No Bazel output base found for: $target"
+  prune-bazel-worktrees "${workspace_targets[@]}"
 
   echo "Worktree '$feature' removed"
 }
