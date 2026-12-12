@@ -28,6 +28,8 @@ export GONOSUMDB=github.com/DataDog,go.ddbuild.io
 
 # Devtools
 export PATH="$HOME/dd/devtools/bin:$PATH"
+# Force full TLS handshake in ddtool's AppGate probe so hotspot/carrier TCP proxies on 10.x.x.x don't falsely match Gov
+export DDTOOL_TLS_PROBE_SLOW=true
 
 # AWS session config
 export AWS_SESSION_TTL=24h
