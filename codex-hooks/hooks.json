@@ -12,18 +12,6 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$HOME/dotfiles/codex-hooks/writing-style-reminder.mjs\"",
-            "timeout": 5,
-            "additionalContextLimit": 1000
-          }
-        ]
-      }
-    ],
     "Stop": [
       {
         "hooks": [

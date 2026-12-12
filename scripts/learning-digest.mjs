@@ -32,7 +32,7 @@ export const RSS_CODEX_ARGS = Object.freeze([
 function styleInstructions() {
   return `STYLE
 
-Before drafting the response, re-read and apply the \`## Writing Style\` section from \`$HOME/.codex/AGENTS.md\`. Perform its Readability Check before finalizing.
+Before drafting the response, re-read and apply the \`## Writing Style\` section from \`$HOME/.codex/AGENTS.md\`.
 
 Use plain English as much as possible. Avoid dense, abstract phrasing. Say what you mean in simple sentences. For example, don't write "Calibrate upward from a sustainable baseline rather than pushing agent count until something breaks." Instead write "Start with fewer threads than you're tempted to use, because the failure mode is subtle: you still feel productive, but your review quality drops."`;
 }

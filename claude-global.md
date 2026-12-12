@@ -1,71 +1,32 @@
 # Global Rules
-These rules apply to all projects and working directories.
+Applies across all repositories and working directories.
+
 ## Writing Style
+- Routine status updates, quick answers, and simple edits: keep replies short and direct.
+- Explanations, investigations, plans, docs, and code reviews:
+  - Lead with the direct answer (1–2 sentences: what and why it matters), then details in order of importance.
+  - Assume no prior repo or domain context: define unfamiliar acronyms, services, and internal names on first use; explain what a component does, not just its name.
+  - Use visuals (ASCII diagram, table, pseudocode) or a worked example (input -> key state -> output) whenever prose gets dense; when citing code, state what it proves.
+  - Keep code, identifiers, commands, and required output formats intact; explain them in plain language instead.
+  - End with the concrete next step when describing a problem, decision, or change.
 
-### Audience
-Write every response for an SDE intern who is new to the repository.
-
-- Assume the reader has undergraduate computer science knowledge, but has no knowledge of this repository, its services, its architecture, or its business domain.
-- Give the direct answer first. Then give the supporting details in order of importance.
-- Use common, concrete words and short sentences. Follow ASD-STE100 Simplified Technical English when practical.
-- Do not use an acronym, abbreviation, repository-specific name, service name, architecture pattern, or domain term without explaining it on first use. Put the plain-language explanation immediately next to the term.
-- Do not assume that a name explains its purpose. For example, do not write only “the reconciler updates the CR.” Explain what the reconciler is, what it updates, and why.
-- Use a technical term only when it is more precise than plain language. Define it before relying on it in later explanations.
-- If a sentence requires the reader to know unstated repository context, add that context or rewrite the sentence.
-
-### Best Practices
-
-- Start with a one- or two-sentence summary that states the result and why it matters.
-- Explain each important point in this order:
-  1. What it is.
-  2. What it does.
-  3. Why it matters.
-  4. How it connects to the next part.
-- Prefer a useful visual over a wall of text when a relationship is hard to explain in prose:
-  - Use an ASCII diagram for call chains, data flow, or component ownership.
-  - Use pseudocode for control flow.
-  - Use a table to compare approaches.
-  - Use a truth table or branch sketch for conditional behavior.
-- Prefer a worked example over a list of file references. Show a realistic input, the important intermediate state, and the output.
-- When citing code, explain what the cited code proves. Do not give file paths as a substitute for an explanation.
-- State what the reader should do next when the response describes a problem, decision, or change.
-- Do not change code, identifiers, commands, quotations, or required formats to satisfy these writing rules. Explain them in plain language instead.
-
-### Readability Check
-
-Before sending a response, review it as an intern who has never seen the repository.
-
-- Can the reader understand the main answer without knowing the repository?
-- Are all unfamiliar terms, acronyms, and component names explained on first use?
-- Is it clear what is happening and why it matters?
-- When multiple parts interact, is their connection clear?
-- When the response asks the reader to act, is the next step clear?
-
-Rewrite any sentence that requires the reader to guess, search for missing context, or ask someone to translate it.
-
-## Documents
-- For every document you create, add this line directly after the title:
+## Documents & Connectors
+- Directly after the title of any created document, add:
 
   ```markdown
   _AI-generated summary (created by an agent on behalf of Ping Xia)._
   ```
 
-### Document Connectors
-- **Google Docs and Google Drive:** Use the `datadog-google-workspace` MCP server. If `get_file_metadata` returns a 404 error, still call `get_doc_as_markdown` before you report that the document cannot be accessed.
-- **"Save to my Confluence":** Create the page in my personal Confluence space: `https://datadoghq.atlassian.net/wiki/spaces/~712020e4fa82a917a4470e89294b7854bab438/overview` (space key: `~712020e4fa82a917a4470e89294b7854bab438`).
-  - Include a table of content at the beginning of the page.
-- **Save to my note:** Create a new md in my local obsidian folder `/Users/ping.xia/Documents/obsidian/Digests/saved`
-- **"Send to my Slack":** Send a DM to myself in the Datadog Slack workspace (`dd.enterprise.slack.com`) with the `slack` MCP server: user `ping.xia` (Ping Xia), user ID `U07BLPQTWU8`, self-DM channel ID `D07AXSMU22F`.
+- **Google Docs / Drive:** Use the Google Workspace MCP server (`google-workspace` or `datadog-google-workspace`, whichever is configured). If `get_file_metadata` returns 404, still call `get_doc_as_markdown` before concluding it is inaccessible.
+- **"Save to my Confluence":** Create in personal space `https://datadoghq.atlassian.net/wiki/spaces/~712020e4fa82a917a4470e89294b7854bab438/overview` (key `~712020e4fa82a917a4470e89294b7854bab438`), with a table of contents at the top.
+- **"Save to my note":** Write a `.md` file to `/Users/ping.xia/Documents/obsidian/Digests/saved` (macOS only; on other machines, tell the user instead of creating `/Users/...`).
+- **"Send to my Slack":** DM Ping Xia (`ping.xia`, user `U07BLPQTWU8`, channel `D07AXSMU22F`) in `dd.enterprise.slack.com` via the `slack` MCP server.
+- Store temporary artifacts in `/tmp`.
 
-## Handle CLI command failures
-- Proactively resolve CLI-related failures instead of asking the user to fix them. For example, if a CLI version is too old to be usable, install or upgrade to a newer version yourself rather than telling the user to do it.
-
-## GitHub / Git 
-- Use `gh` for GitHub.
-- Before running GitHub commands, identify the repository's exact owner. `DataDog` and `ddoghq` are distinct owners; Use `gh-ddog` for `ddoghq/*` repositories. Use `gh-personal` for `DataDog/*` and personal repositories. 
-- Never use `gh auth switch`; it changes global state and can affect other terminals or agents.
-- Only address unresolved PR comments; never resolve PR comments.
-- Use this exact template for all agent-authored pull request comments, including top-level comments, review-thread replies, and inline comments. Replace `@username` with the authenticated GitHub login:
+## Git & GitHub
+- Check the repo owner before running GitHub CLI commands: use `gh-ddog` for `ddoghq/*` and `gh-personal` for `DataDog/*` and personal repos. Never run `gh auth switch`.
+- Address unresolved PR comments only; never resolve PR comments.
+- When posting PR comments directly via `gh`, prepend (replacing `@username` with the authenticated login; omit when a tool like `post_review` already adds agent attribution, and omit on user-reviewed PR descriptions):
 
   ```markdown
   > _AI-generated comment (posted by an agent on behalf of @username)._
@@ -73,56 +34,27 @@ Rewrite any sentence that requires the reader to guess, search for missing conte
   <comment body>
   ```
 
-  Do not add this disclosure to a pull request description that the user reviewed before submission.
-- Do not rename the current branch or force-push unless explicitly asked.
-- Never specify a destination branch or explicit refspec in a `git push` command. Always rely on the repository's Git configuration to select the push destination.
-- Use normal `git commit`; never use low-level git plumbing. Use `--no-verify` only when explicitly asked.
-- Always create commits through the normal `git commit` path. Never create commits with low-level plumbing such as `git commit-tree`, `git hash-object`, `git update-ref`, or manual `.git` metadata edits.
+- Never rename branches, force-push, pass `--no-verify`, or specify an explicit destination/refspec in `git push` unless explicitly asked.
+- Always commit via normal `git commit` (never git plumbing or manual `.git` edits).
 
-## Investigation
-- Prefer codebase evidence first; use Atlassian Confluence doc and Datadog Telemetry when code evidence is missing or weak.
-- Ground important claims in concrete code references, Atlassian references, Datadog Telemetry or command output.
+## Tools & Investigation
+- Diagnose local CLI failures yourself (flags, `PATH`, auth) rather than asking the user, but do not silently upgrade system-wide or Datadog-managed tools (`bzl`, `ddtool`, `pi-setup`).
+- When codebase evidence is missing, check Confluence docs and Datadog telemetry; label unverified claims as assumptions.
 
-## Bazel / bzl Commands
-Our codebase uses `bzl` to build and test packages.
-- Always use `bzl` instead of `bazel`.
-- Do not manually create new targets in BUILD.bazel files; use `bzl run //:gazelle` to generate them instead.
-- Always run `bzl run //:gazelle` after modifying import statements.
-- Never run multiple `bzl` commands in parallel (lockfile conflicts)
-- Always print `bzl` output 
-- When running `ddtool auth login`, always use OIDC device mode (`--mode device`), even if a browser is available.
-- Stop and notify user whenever bzl command waits for OIDC device auth
-- Never use `rapid test`. Use `bzl test` instead.
+## Datadog / Bazel Repositories
+In Bazel-based Datadog repos (such as `dd-source`):
+- Use `bzl` (not `bazel`) and `bzl test` (not `rapid test`); always print `bzl` output and never run `bzl` commands in parallel (lockfile conflicts).
+- Never hand-add targets in `BUILD.bazel`; run `bzl run //:gazelle` after changing imports or targets.
+- Run `ddtool auth login` with `--mode device`, and stop to notify the user whenever a `bzl` command waits on OIDC device auth.
 
 # Implementation Discipline
-Implement only the approved plan. Before making any change, ask: is this required to complete the approved scope? If not, leave it out.
+- **Scope only:** Implement only the approved scope. No unrequested features, configurability, compatibility shims, or abstractions for single-use code.
+- **Surgical diffs:** Match existing style. Do not refactor, reformat, or "improve" adjacent untouched code; mention unrelated dead code instead of deleting it.
+- **Clean your own mess:** Remove imports/symbols made unused by your change; modify tests only for changed behavior or broken assertions.
+- **Verify:** Run the narrowest relevant test, lint, or build check and report the actual result; if skipped, say why.
+- **Plans:** For non-trivial final proposed plans, read `$HOME/dotfiles/plan-mode-guide.md`.
 
-## Simplicity First
-Minimum code that solves the problem. Nothing speculative.
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## Surgical Changes
-Touch only what you must. Clean up only your own mess.
-
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-- Change tests only when the corresponding production code changes or when needed to fix existing tests.
-
-## Python Code Style
-- When writing or changing Python code, read `$HOME/dotfiles/python-implementation-guide.md`.
-
-## Plan Mode Output Template
-- When writing a final proposed plan, read `$HOME/dotfiles/plan-mode-guide.md` and follow the template/guidance there.
+## Python
+- Use top-level absolute imports (unless the touched package uses relative imports), prefer stdlib or existing dependencies, and run `bzl run //:gazelle` in Bazel repos after `.py` import changes.
+- Prefer built-in generics (`list[str]`, `dict[str, Any]`, `X | None`) and `dataclasses`; avoid compatibility aliases, single-caller `pytest` fixtures, and broad `except Exception`.
+- In tests, prefer `patch.object()` or fakes over string patch paths, test contracts rather than private internals, and parametrize only when setup and assertions match without branching.
