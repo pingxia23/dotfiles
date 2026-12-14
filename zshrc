@@ -212,10 +212,34 @@ wcreate() {
 
 wdelete() {
   local feature="${1#ping.xia/}"
-  local ws="${2:-${WORKSPACE_NAME:-ping-xia}}"
+  local ws="$2"
   [[ -n "$feature" ]] || { wmux delete; return $?; }
 
   local branch="ping.xia/$feature"
+
+  if [[ -z "$ws" ]]; then
+    local -aU matches
+    local line
+    for line in ${(f)"$(wmux list 2>/dev/null)"}; do
+      [[ "${line#*:}" == "dd-source:${branch}" ]] && matches+=("${line%%:*}")
+    done
+    if (( ${#matches} == 0 )); then
+      for line in ${(f)"$(wmux list --refresh 2>/dev/null)"}; do
+        [[ "${line#*:}" == "dd-source:${branch}" ]] && matches+=("${line%%:*}")
+      done
+    fi
+    if (( ${#matches} == 1 )); then
+      ws="${matches[1]}"
+    elif (( ${#matches} > 1 )); then
+      echo "wdelete: '${branch}' exists on multiple workspaces: ${matches[*]}"
+      echo "Usage: wdelete $feature <workspace>"
+      return 1
+    else
+      echo "wdelete: dd-source:${branch} not found in wmux list"
+      return 1
+    fi
+  fi
+
   local target="${ws}:dd-source:${branch}"
 
   read -q "REPLY?Delete $target (worktree, branch, plan metadata, Bazel cache)? [y/N] " || { echo; return 0; }
