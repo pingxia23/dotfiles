@@ -251,8 +251,9 @@ wdelete() {
     sleep 1
   done
 
-  ssh -o ForwardAgent=no "workspace-${ws}" \
-    zsh -c 'source "$HOME/dotfiles/zshrc" && _delete-branch-artifacts "$1" && prune-bazel-worktrees' _ "$branch"
+  ssh -o ForwardAgent=no "workspace-${ws}" "zsh -s -- ${(q)branch}" <<'EOF'
+source "$HOME/dotfiles/zshrc" && _delete-branch-artifacts "$1" && prune-bazel-worktrees
+EOF
 }
 
 create-worktree() {
