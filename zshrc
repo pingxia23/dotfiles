@@ -157,6 +157,52 @@ prune-bazel-worktrees() {
   fi
 }
 
+# Reset ~/dotfiles in every workspace from `workspaces list` to GitHub's
+# origin/master (discarding local edits to tracked files) and re-run
+# install.sh. Untracked files stay; workspaces that aren't running are skipped.
+# Usage: wsync-dotfiles
+wsync-dotfiles() {
+  local workspaces_json line
+  local -a workspaces_to_sync
+  workspaces_json="$(workspaces list --json)" || { echo "workspaces list failed"; return 1; }
+  for line in ${(f)"$(jq -r '.data.workspaces[] | "\(.name) \(.state)"' <<<"$workspaces_json")"}; do
+    if [[ "${line##* }" == "provisioned" ]]; then
+      workspaces_to_sync+=("${line% *}")
+    else
+      echo "skipped ${line% *} (${line##* })"
+    fi
+  done
+  (( ${#workspaces_to_sync} > 0 )) || { echo "No running workspaces found"; return 1; }
+
+  if [[ -n "$(git -C "$HOME/dotfiles" status --porcelain)" ]] ||
+    [[ -n "$(git -C "$HOME/dotfiles" log --oneline origin/master..HEAD 2>/dev/null)" ]]; then
+    echo "Warning: local ~/dotfiles has uncommitted or unpushed changes; workspaces get origin/master only."
+  fi
+
+  local log_dir ws pid
+  local -A pids
+  log_dir="$(mktemp -d)"
+  for ws in "${workspaces_to_sync[@]}"; do
+    ssh -o ForwardAgent=no -o ConnectTimeout=15 "workspace-${ws}" \
+      'cd "$HOME/dotfiles" && git fetch --quiet origin master && git reset --quiet --hard origin/master && ./install.sh && git log --oneline -1' \
+      >"$log_dir/$ws.log" 2>&1 &
+    pid=$!
+    pids[$ws]=$pid
+  done
+
+  local failed=0
+  for ws in "${workspaces_to_sync[@]}"; do
+    if wait "${pids[$ws]}"; then
+      echo "ok      $ws: $(tail -1 "$log_dir/$ws.log")"
+    else
+      echo "FAILED  $ws (log: $log_dir/$ws.log):"
+      tail -5 "$log_dir/$ws.log" | sed 's/^/    /'
+      failed=1
+    fi
+  done
+  return $failed
+}
+
 wcreate() {
   local feature="${1#ping.xia/}"
   local ws="${2:-${WORKSPACE_NAME:-ping-xia}}"
