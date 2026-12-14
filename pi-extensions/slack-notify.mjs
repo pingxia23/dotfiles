@@ -9,7 +9,6 @@ const MAX_ATTEMPTS = 3;
 const MAX_SECTION_BLOCKS = 48;
 const MAX_SECTION_TEXT_LENGTH = 3_000;
 const REQUEST_TIMEOUT_MS = 10_000;
-const AWAY_AFTER_MS = 5 * 60 * 1000;
 const RETRY_DELAY_MS = 1_000;
 const TRUNCATION_NOTICE = "\n\n_Output truncated to fit Slack._";
 
@@ -168,29 +167,17 @@ export function createSlackNotifyExtension({
   host = hostname(),
   log = writeLog,
   sleep = (duration) => new Promise((resolve) => setTimeout(resolve, duration)),
-  now = Date.now,
-  awayAfterMs = AWAY_AFTER_MS,
 } = {}) {
   return (pi) => {
     if (!webhookUrl) {
       return;
     }
 
-    // Pi does not know whether the user is watching; time since they last
-    // typed is the signal. Messages other extensions send do not count.
-    let lastUserInputAt = now();
-    pi.on("input", (event) => {
-      if (event.source !== "extension") {
-        lastUserInputAt = now();
-      }
-      return { action: "continue" };
-    });
-
     pi.registerTool({
       name: "notify_user",
       label: "Notify user",
       description:
-        "Send the user a Slack message when they must know: a long task they are waiting on finished, or you are blocked or need their decision. Never for routine turns, progress updates, or quick answers. Only sent if the user has not typed for 5 minutes; otherwise say it in your reply.",
+        "Send the user a Slack message when they must know: a long task they are waiting on finished, or you are blocked or need their decision. Never for routine turns, progress updates, or quick answers.",
       parameters: PARAMETERS,
       async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
         const kind = KIND_LABELS[params?.kind] ? params.kind : "done";
@@ -200,20 +187,6 @@ export function createSlackNotifyExtension({
           return {
             content: [{ type: "text", text: "Not sent: message is empty." }],
             details: { sent: false },
-          };
-        }
-
-        const idleMinutes = Math.floor((now() - lastUserInputAt) / 60_000);
-        if (now() - lastUserInputAt < awayAfterMs) {
-          await safeWriteLog(log, `notify_user ${kind} skipped: user active`);
-          return {
-            content: [
-              {
-                type: "text",
-                text: `Not sent: the user typed ${idleMinutes} min ago and is likely watching. Say it in your reply instead.`,
-              },
-            ],
-            details: { sent: false, reason: "user_active" },
           };
         }
 

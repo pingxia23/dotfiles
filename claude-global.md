@@ -49,7 +49,7 @@ Before presenting anything that needs careful thought (implementation plans, des
 4. End with a short **Review** note: reviewer verdicts, what changed, and comments declined and why (or `review unavailable: <reason>`).
 
 ## Notifying Me
-When a `notify_user` tool is available, call it when I need to know (it only sends if I haven't typed for 5 minutes; otherwise put it in your reply):
+When a `notify_user` tool is available, call it when I need to know:
 - `done`: a long or multi-step task I'm waiting on finished; say the result and what is unverified.
 - `blocked` / `question`: you can't continue without my decision, approval, credentials, or a fix you can't make.
 Never for routine turns, progress updates, or quick answers. One message, 1–3 sentences, what I need to know or do first.
