@@ -41,6 +41,13 @@ Applies across all repositories and working directories.
 - Diagnose local CLI failures yourself (flags, `PATH`, auth) rather than asking the user, but do not silently upgrade system-wide or Datadog-managed tools (`bzl`, `ddtool`, `pi-setup`).
 - When codebase evidence is missing, check Confluence docs and Datadog telemetry; label unverified claims as assumptions.
 
+## Review Before Presenting
+Before presenting anything that needs careful thought (implementation plans, designs and architecture choices, migrations, investigation conclusions, and recommendations the user will act on), get one independent review round, including before ExitPlanMode. Skip quick answers, routine edits, status updates, and skills that run their own review (such as `adr`).
+1. Write the latest user request, the user's explicit constraints and agreements, and the draft to `/tmp/review-<slug>.md`.
+2. Run `node "$HOME/dotfiles/scripts/plan-review/run_plan_review.mjs" --plan-file <path> --cwd <repo root or current directory>` (takes up to ~5 minutes).
+3. `revise`: revise once, addressing the comments you agree with; do not re-run. `approved` or `blocked`: present as is.
+4. End with a short **Review** note: reviewer verdicts, what changed, and comments declined and why (or `review unavailable: <reason>`).
+
 ## Datadog / Bazel Repositories
 In Bazel-based Datadog repos (such as `dd-source`):
 - Use `bzl` (not `bazel`) and `bzl test` (not `rapid test`); always print `bzl` output and never run `bzl` commands in parallel (lockfile conflicts).
