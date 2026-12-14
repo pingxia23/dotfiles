@@ -42,7 +42,7 @@ the step if its check already passes.
    | `GITLAB_TOKEN` | GitLab personal access token for `gitlab.ddbuild.io` | `scripts/fetch-mosaic-ci-log.mjs` (downloads CI job logs) |
    | `OPENAI_API_KEY` | OpenAI API key | Tools that call OpenAI models directly; nothing in this repository |
    | `GEMINI_API_KEY` | Google Gemini API key | Tools that call Gemini models directly; nothing in this repository |
-   | `AI_SLACK_WEBHOOK_URL` | Slack incoming-webhook URL | `pi-extensions/slack-notify.mjs` (posts to Slack when a Pi turn completes) |
+   | `AI_SLACK_WEBHOOK_URL` | Slack incoming-webhook URL | `pi-extensions/slack-notify.mjs` (the `notify_user` tool Pi agents call to message you in Slack) |
    | `DD_API_KEY` | API key for the **staging** Datadog org (`dd.datad0g.com`), from `pass` entry `Datadog/dd.datad0g.com_api-key` | Tools that send data to staging Datadog |
    | `DD_APP_KEY` | Application key for the **staging** Datadog org, from `pass` entry `Datadog/dd.datad0g.com_app-key` | Tools that read from the staging Datadog API, with `DD_API_KEY` |
 

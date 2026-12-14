@@ -1,43 +1,17 @@
 import { execFile } from "node:child_process";
 import { appendFile, mkdir } from "node:fs/promises";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const FALLBACK_MESSAGE = "Pi turn completed.";
 const MAX_ATTEMPTS = 3;
 const MAX_SECTION_BLOCKS = 48;
 const MAX_SECTION_TEXT_LENGTH = 3_000;
 const REQUEST_TIMEOUT_MS = 10_000;
+const AWAY_AFTER_MS = 5 * 60 * 1000;
 const RETRY_DELAY_MS = 1_000;
 const TRUNCATION_NOTICE = "\n\n_Output truncated to fit Slack._";
-
-export function getAssistantOutput(message) {
-  if (message?.role !== "assistant" || !Array.isArray(message.content)) {
-    return "";
-  }
-
-  return message.content
-    .map((block) => {
-      if (block?.type === "text" && typeof block.text === "string") {
-        return block.text.trim();
-      }
-
-      if (block?.type !== "toolCall" || block.arguments == null) {
-        return "";
-      }
-
-      const output =
-        typeof block.arguments === "string"
-          ? block.arguments.trim()
-          : JSON.stringify(block.arguments, null, 2);
-      const name = typeof block.name === "string" ? `*${block.name}*\n` : "";
-      return output ? `${name}\`\`\`\n${output}\n\`\`\`` : "";
-    })
-    .filter(Boolean)
-    .join("\n\n");
-}
 
 async function getGitBranch(cwd) {
   try {
@@ -99,7 +73,32 @@ export function splitSectionText(message) {
   return sections;
 }
 
-function buildPayload({ message, branch, cwd, sessionId, model }) {
+const KIND_LABELS = Object.freeze({
+  done: ":white_check_mark: Done",
+  blocked: ":octagonal_sign: Blocked",
+  question: ":question: Question",
+});
+
+const PARAMETERS = Object.freeze({
+  type: "object",
+  properties: {
+    kind: {
+      type: "string",
+      enum: Object.keys(KIND_LABELS),
+      description:
+        "done: a long task the user is waiting on finished. blocked: you cannot continue without the user. question: you need the user's decision.",
+    },
+    message: {
+      type: "string",
+      description:
+        "1-3 short sentences: what the user needs to know or do first.",
+    },
+  },
+  required: ["kind", "message"],
+  additionalProperties: false,
+});
+
+function buildPayload({ kind, message, branch, cwd, host, sessionId, model }) {
   const sections = splitSectionText(message).map((text) => ({
     type: "section",
     text: { type: "mrkdwn", text },
@@ -111,7 +110,7 @@ function buildPayload({ message, branch, cwd, sessionId, model }) {
         type: "header",
         text: {
           type: "plain_text",
-          text: `Pi Notification From Branch ${branch}`,
+          text: `${KIND_LABELS[kind]} · ${host} · ${branch}`,
           emoji: true,
         },
       },
@@ -163,59 +162,90 @@ async function postPayload({ fetchImpl, sleep, webhookUrl, payload }) {
 }
 
 export function createSlackNotifyExtension({
-  platform = process.platform,
   webhookUrl = process.env.AI_SLACK_WEBHOOK_URL,
   fetchImpl = globalThis.fetch,
   branchResolver = getGitBranch,
+  host = hostname(),
   log = writeLog,
   sleep = (duration) => new Promise((resolve) => setTimeout(resolve, duration)),
+  now = Date.now,
+  awayAfterMs = AWAY_AFTER_MS,
 } = {}) {
   return (pi) => {
-    if (platform !== "linux" || !webhookUrl) {
+    if (!webhookUrl) {
       return;
     }
 
-    let hasAssistantMessage = false;
-    let latestAssistantOutput = "";
-    let latestModel = "";
-
-    pi.on("message_end", (event) => {
-      if (event.message?.role !== "assistant") {
-        return;
+    // Pi does not know whether the user is watching; time since they last
+    // typed is the signal. Messages other extensions send do not count.
+    let lastUserInputAt = now();
+    pi.on("input", (event) => {
+      if (event.source !== "extension") {
+        lastUserInputAt = now();
       }
-
-      hasAssistantMessage = true;
-      latestAssistantOutput = getAssistantOutput(event.message);
-      latestModel =
-        typeof event.message.model === "string" ? event.message.model : "";
+      return { action: "continue" };
     });
 
-    pi.on("agent_settled", async (_event, ctx) => {
-      if (!hasAssistantMessage) {
-        return;
-      }
+    pi.registerTool({
+      name: "notify_user",
+      label: "Notify user",
+      description:
+        "Send the user a Slack message when they must know: a long task they are waiting on finished, or you are blocked or need their decision. Never for routine turns, progress updates, or quick answers. Only sent if the user has not typed for 5 minutes; otherwise say it in your reply.",
+      parameters: PARAMETERS,
+      async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+        const kind = KIND_LABELS[params?.kind] ? params.kind : "done";
+        const message =
+          typeof params?.message === "string" ? params.message.trim() : "";
+        if (!message) {
+          return {
+            content: [{ type: "text", text: "Not sent: message is empty." }],
+            details: { sent: false },
+          };
+        }
 
-      const message = latestAssistantOutput || FALLBACK_MESSAGE;
-      const model = latestModel || ctx.model?.id || "N/A";
-      hasAssistantMessage = false;
-      latestAssistantOutput = "";
-      latestModel = "";
+        const idleMinutes = Math.floor((now() - lastUserInputAt) / 60_000);
+        if (now() - lastUserInputAt < awayAfterMs) {
+          await safeWriteLog(log, `notify_user ${kind} skipped: user active`);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Not sent: the user typed ${idleMinutes} min ago and is likely watching. Say it in your reply instead.`,
+              },
+            ],
+            details: { sent: false, reason: "user_active" },
+          };
+        }
 
-      try {
-        const branch = await branchResolver(ctx.cwd);
-        const payload = buildPayload({
-          message,
-          branch,
-          cwd: ctx.cwd,
-          sessionId: ctx.sessionManager.getSessionId() || "N/A",
-          model,
-        });
+        try {
+          const cwd = ctx?.cwd || process.cwd();
+          const branch = await branchResolver(cwd);
+          const payload = buildPayload({
+            kind,
+            message,
+            branch,
+            cwd,
+            host,
+            sessionId: ctx?.sessionManager?.getSessionId() || "N/A",
+            model: ctx?.model?.id || "N/A",
+          });
 
-        await postPayload({ fetchImpl, sleep, webhookUrl, payload });
-        await safeWriteLog(log, "webhook post succeeded");
-      } catch {
-        await safeWriteLog(log, "webhook post failed");
-      }
+          await postPayload({ fetchImpl, sleep, webhookUrl, payload });
+          await safeWriteLog(log, `notify_user ${kind} sent`);
+          return {
+            content: [{ type: "text", text: "Sent to Slack." }],
+            details: { sent: true },
+          };
+        } catch (error) {
+          await safeWriteLog(log, `notify_user ${kind} failed: ${error.message}`);
+          return {
+            content: [
+              { type: "text", text: `Not sent: ${error.message}` },
+            ],
+            details: { sent: false },
+          };
+        }
+      },
     });
   };
 }

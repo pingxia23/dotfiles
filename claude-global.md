@@ -48,6 +48,12 @@ Before presenting anything that needs careful thought (implementation plans, des
 3. `revise`: revise once, addressing the comments you agree with; do not re-run. `approved` or `blocked`: present as is.
 4. End with a short **Review** note: reviewer verdicts, what changed, and comments declined and why (or `review unavailable: <reason>`).
 
+## Notifying Me
+When a `notify_user` tool is available, call it when I need to know (it only sends if I haven't typed for 5 minutes; otherwise put it in your reply):
+- `done`: a long or multi-step task I'm waiting on finished; say the result and what is unverified.
+- `blocked` / `question`: you can't continue without my decision, approval, credentials, or a fix you can't make.
+Never for routine turns, progress updates, or quick answers. One message, 1–3 sentences, what I need to know or do first.
+
 ## Datadog / Bazel Repositories
 In Bazel-based Datadog repos (such as `dd-source`):
 - Use `bzl` (not `bazel`) and `bzl test` (not `rapid test`); always print `bzl` output and never run `bzl` commands in parallel (lockfile conflicts).
