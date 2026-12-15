@@ -70,9 +70,12 @@ export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/dotfiles/bin:$PATH"
 
 
+# Reuse cached dd-auth PATs up to 23h (matching Codex/wmux) instead of the 8h default
+export DD_AUTH_PAT_CACHE_DURATION=23h
+
 alias pi_gpt='pi --provider openai --model gpt-6-astra --thinking high'
 
-alias pi_claude='pi --provider ai-gw-anthropic-1m --model anthropic/claude-opus-5-5 --thinking high'
+alias pi_claude='pi --provider ai-gw-anthropic-1m --model claude-opus-5-5 --thinking high'
 
 alias pi_google='pi --provider ai-gw-google --model gemini-4-neon --thinking high'
 
