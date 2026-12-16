@@ -20,7 +20,7 @@ Applies across all repositories and working directories.
 
 - **Google Docs / Drive:** Use the Google Workspace MCP server (`google-workspace` or `datadog-google-workspace`, whichever is configured). If `get_file_metadata` returns 404, still call `get_doc_as_markdown` before concluding it is inaccessible.
 - **"Save to my Confluence":** Create in personal space `https://datadoghq.atlassian.net/wiki/spaces/~712020e4fa82a917a4470e89294b7854bab438/overview` (key `~712020e4fa82a917a4470e89294b7854bab438`), with a table of contents at the top.
-- **"Save to my note":** Write a `.md` file to `/Users/ping.xia/Documents/obsidian/Digests/saved` (macOS only; on other machines, tell the user instead of creating `/Users/...`).
+- **"Save to my note":** Write to `/Users/ping.xia/Documents/obsidian/Digests/saved` (macOS only; on other machines, tell the user instead of creating `/Users/...`)—save as `.html` when saving an HTML page, otherwise `.md`.
 - **"Send to my Slack":** DM Ping Xia (`ping.xia`, user `U07BLPQTWU8`, channel `D07AXSMU22F`) in `dd.enterprise.slack.com` via the `slack` MCP server.
 - Store temporary artifacts in `/tmp`.
 
