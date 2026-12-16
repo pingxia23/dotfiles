@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 export const REVIEWER_MODELS = Object.freeze({
   gpt: Object.freeze({
     provider: "openai",
-    model: "gpt-6-astra",
+    model: "gpt-6.3-astra",
     thinking: "medium",
   }),
   claude: Object.freeze({
