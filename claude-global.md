@@ -6,9 +6,10 @@ Applies across all repositories and working directories.
 - Explanations, investigations, plans, docs, and code reviews:
   - Lead with the direct answer (1–2 sentences: what and why it matters), then details in order of importance.
   - Assume no prior repo or domain context: define unfamiliar acronyms, services, and internal names on first use; explain what a component does, not just its name.
-  - Use visuals (ASCII diagram, table, pseudocode) or a worked example (input -> key state -> output) whenever prose gets dense; when citing code, state what it proves.
+  - Use visuals (diagram, table, pseudocode) or a worked example (input -> key state -> output) whenever prose gets dense; when citing code, state what it proves.
   - Keep code, identifiers, commands, and required output formats intact; explain them in plain language instead.
   - End with the concrete next step when describing a problem, decision, or change.
+- When such a write-up is long (more than about one screen, or several sections) and is presented to me rather than saved to a set destination (PR comment, plan file, Confluence, notes), write it as an HTML page at `/tmp/<slug>.html` instead of Markdown so I can grasp it faster and more visually, open or render it for me, and give a 2–3 line summary in chat.
 
 ## Documents & Connectors
 - Directly after the title of any created document, add:

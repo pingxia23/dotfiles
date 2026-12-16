@@ -63,7 +63,6 @@ args = ["mcp"]
 [mcp_servers.trajectory.env]
 TRAJECTORY_HOME = "/Users/ping.xia/.trajectory"
 
-
 [mcp_servers.config-mcp]
 url = "http://127.0.0.1:43118/wmux/mcp/config-mcp/config-mcp/internal/mcp"
 
