@@ -31,7 +31,6 @@ These rules apply to **both initial implementation and review-fix rounds**.
 Use this exact handling after the uncommitted change review execution returns. Its inputs are:
 
 - `review_result`: the serialized aggregate JSON returned by the reviewer script
-- `review_plan_context`: the implementation-plan context for the current review
 - `current_round`: the current review round number, starting at 1
 - `max_rounds`: 2 for uncommitted change review
 
@@ -42,27 +41,14 @@ Use this exact handling after the uncommitted change review execution returns. I
 3. If the reviewer command fails or the aggregate JSON cannot be decoded, stop and report blocked status with the available error output.
 4. Otherwise, use the decoded `status`, `findings`, and `overall_explanation` directly.
 
-### Filter Reviewer Findings
-
-Before applying loop control, filter `review_result.findings` against `review_plan_context`:
-
-1. Discard every finding below P2. These findings are never actionable.
-2. For each P2 finding, regardless of reviewer, retain it only when its evidence shows that it is directly related to the plan context. A P2 finding is directly related when it identifies a defect introduced or modified by a planned implementation, missing behavior or verification explicitly required by a plan, a regression directly caused by a planned change, or a concrete and meaningful quality problem introduced or modified by a planned implementation. Quality problems may include naming, typing, imports, dependencies, module structure, data flow, error handling, test structure, fixtures, or mocks; they do not need to be runtime defects.
-3. Treat pre-existing issues in unchanged behavior, adjacent cleanup, broader recommendations, and follow-up work outside the plan context as unrelated. Ignore these P2-or-lower comments: do not fix, record, publish, or use them to determine review status.
-4. Do not discard a P0 or P1 finding.
-5. If `status="revise"` becomes empty only because this filter removed findings, normalize the result to `status="approved"` before applying loop control. A reviewer result that originally returned `status="revise"` with no findings remains blocked as described below.
-6. Update `review_result` with the retained `findings`, normalized `status`, and an `overall_explanation` that describes only the remaining findings and status. Use the updated result afterward.
-
 ### Review/Fix Loop Control
 
 - If `status="approved"`, stop the current review loop and continue with the next workflow step.
 - If `status="blocked"`, propagate that status without proceeding to commit.
 - If `status="revise"` and `findings` is empty, stop and report blocked status with the aggregate output because there is no actionable finding to fix.
-- If `status="revise"` and every retained finding has `category="quality"`, fix those items, rerun targeted verification, then stop the current review loop and continue to the next workflow step. Do not run the reviewer script again.
-- If `status="revise"` has findings and `current_round < max_rounds`, fix those items only, prioritize by `priority` ascending (`0` -> `3`; unknown priority after known priorities), rerun targeted verification, and continue to the next review round.
+- If `status="revise"` and every finding has `category="quality"`, fix those items, rerun targeted verification, then stop the current review loop and continue to the next workflow step. Do not run the reviewer script again.
+- If `status="revise"` has findings and `current_round < max_rounds`, fix those items only, prioritize by `priority` ascending (`0` -> `1`), rerun targeted verification, and continue to the next review round.
 - If `status="revise"` has findings and `current_round >= max_rounds`, record the current findings and attempted fixes, stop the current review loop, continue to the next workflow step without blocking, and include the recorded findings and attempts in the final status.
-- Only retained P0-P2 findings are actionable. Sub-P2 comments, unrelated P2 comments, nits, praise, and broad suggestions must be omitted from `findings` and must not force `status="revise"`.
-- Apply these rules to every review result before loop control.
 
 ## Workflow
 
@@ -177,7 +163,6 @@ The reviewer script gathers and evaluates the local uncommitted patch set itself
 Apply **Shared Review Result Handling** with:
 
 - `review_result="$review_result"`
-- `review_plan_context="$implementation_plan"`
 - `current_round`: the current uncommitted change review round number
 - `max_rounds=2`
 

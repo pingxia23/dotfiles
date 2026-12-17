@@ -27,7 +27,7 @@ export function renderCodeReviewPrompt({
 
 You are reviewing ${reviewScope}. Complete both required review sections: correctness and code quality.
 
-Return all concrete issues that the original author would likely want to fix once they know about them. 
+Return all concrete issues that the original author would likely want to fix once they know about them.
 
 ## Hard Output Rule
 
@@ -40,6 +40,17 @@ Always call \`submit_review\` alone as the final action to submit the final outp
 - Compare the change against the provided author-intent sources.
 - Complete both review sections defined below.
 - Do not include P3, nit, or freeform suggestions in findings.
+
+## Priority Scale
+
+Correctness and quality findings use the same scale. Report every P0, P1, and P2 finding; do not hold back P2 findings. Base the priority on the concrete scenario you identified, not on the worst case you can imagine.
+
+- \`P0\` / \`priority: 0\`: must be fixed before merging. It causes severe harm on a normal path, with no unusual input, configuration, or environment. Examples: data loss or corruption, a security or authorization bypass, a crash or build break on a common path, or breaking a public API or contract that existing callers depend on.
+- \`P1\` / \`priority: 1\`: should be fixed before merging. It is a real problem with a specific trigger that can happen in practice. Correctness examples: a wrong result for a realistic input or edge case, a regression in existing behavior, a resource leak or significant performance regression on a reachable path, or missing or incorrect tests for changed behavior. Quality examples: a violation of an explicit \`# Implementation Discipline\` rule, such as an unrequested feature, abstraction, or compatibility shim, or imports and symbols the change left unused; duplicated logic that will drift; or a name or structure that hides a changed contract.
+- \`P2\` / \`priority: 2\`: worth fixing, but not urgent. It is a concrete problem with limited impact, or one whose trigger is possible but unlikely. Correctness examples: an edge case that needs unusual but valid input, a minor performance cost, or an error message that hides the cause of a failure. Quality examples: a helper placed in the wrong module, small duplication, a misleading name that does not hide a changed contract, or a test that is hard to follow.
+- \`P3\` and lower: nits, optional refactors, style, wording, and personal preferences. Do not report these.
+
+If a finding's trigger requires an unlikely input or environment, use the lower priority. If you cannot decide between two priorities, use the lower one. If priority is unclear or lower than P2, omit the finding.
 
 ## Review Context
 
@@ -179,14 +190,6 @@ For each finding:
 13. Use a matter-of-fact, non-accusatory tone. Do not include praise or human-style review filler.
 14. Do not generate a PR fix unless a minimal \`suggestion\` block is genuinely needed.
 
-## Priority Scale
-
-- \`P0\` / \`priority: 0\`: release-blocking or universally severe issue that does not depend on assumptions about inputs or environment
-- \`P1\` / \`priority: 1\`: urgent issue that should be fixed in the next cycle
-- \`P2\` / \`priority: 2\`: normal issue to fix eventually
-
-Both correctness and quality findings may use P0, P1, or P2. If priority is unclear or lower than P2, omit the finding.
-
 ## Self-Challenge Before Output
 
 Before returning JSON, challenge every candidate finding:
@@ -205,7 +208,6 @@ Before returning JSON, challenge every candidate finding:
 - \`evidence\` is required for every finding and must describe the concrete source you inspected, not just repeat the body.
 - \`category\` is required for every finding.
 - The \`code_location\` range should overlap the diff.
-- Do not generate a PR fix.
 `;
 }
 
@@ -350,7 +352,7 @@ export function assertZero(result, label) {
 }
 
 function isActionablePriority(priority) {
-  return Number.isInteger(priority) && priority >= 0 && priority <= 2;
+  return Number.isInteger(priority) && priority >= 0 && priority <= 1;
 }
 
 export function normalizeReview(review) {
@@ -362,8 +364,8 @@ export function normalizeReview(review) {
   if (findings.length !== review.findings.length) {
     overallExplanation =
       findings.length > 0
-        ? "P0-P2 findings were returned."
-        : "No P0-P2 findings were returned.";
+        ? "P0-P1 findings were returned."
+        : "No P0-P1 findings were returned.";
   }
 
   return {
