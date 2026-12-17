@@ -93,6 +93,9 @@ url = "http://127.0.0.1:43118/wmux/mcp/saas-atlassian/saas-atlassian/mcp"
 [mcp_servers.ddci-mcp-prod]
 url = "http://127.0.0.1:43118/wmux/mcp/ddci-mcp-prod/ddci-mcp-prod/internal/mcp"
 
+[mcp_servers.pr-surfer]
+url = "http://127.0.0.1:43118/wmux/mcp/pr-surfer/pr-surfer/internal/mcp"
+
 [tui]
 theme = "catppuccin-macchiato"
 alternate_screen = "never"

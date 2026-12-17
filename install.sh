@@ -582,6 +582,12 @@ else
   echo "  pi-agent/settings.json not found in dotfiles directory"
 fi
 
+if [ -f "$DOTFILES_DIR/pi-agent/mcp-adapter.json" ]; then
+  create_symlink "$DOTFILES_DIR/pi-agent/mcp-adapter.json" "$HOME/.pi/agent/mcp-adapter.json"
+else
+  echo "  pi-agent/mcp-adapter.json not found in dotfiles directory"
+fi
+
 # models.json is not linked: pi-setup writes it for each machine (install_pi).
 
 echo ""

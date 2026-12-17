@@ -2,5 +2,6 @@
 *
 !.gitignore
 !settings.json
+!mcp-adapter.json
 !AGENTS.md
 !skills

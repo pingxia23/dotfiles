@@ -1,0 +1,39 @@
+{
+  "mcpServers": {
+    "atlassian": {
+      "type": "http",
+      "url": "http://127.0.0.1:43118/wmux/mcp/saas-atlassian/saas-atlassian/mcp"
+    },
+    "config-mcp": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/config-mcp/config-mcp/internal/mcp"
+    },
+    "datadog-prod": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-prod/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+    },
+    "datadog-staging": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-staging/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+    },
+    "ddci-mcp-prod": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/ddci-mcp-prod/ddci-mcp-prod/internal/mcp"
+    },
+    "google-workspace": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/google-workspace/google-workspace/mcp"
+    },
+    "linear": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/linear/linear/mcp"
+    },
+    "mosaic-mcp": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/mosaic-mcp/mosaic-mcp/internal/mcp"
+    },
+    "pr-surfer": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/pr-surfer/pr-surfer/internal/mcp"
+    },
+    "slack": {
+      "type": "http",
+      "url": "http://127.0.0.1:43118/wmux/mcp/slack/slack/mcp"
+    }
+  },
+  "settings": {
+    "autoAuth": true
+  }
+}
