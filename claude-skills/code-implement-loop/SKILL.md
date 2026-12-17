@@ -61,7 +61,7 @@ Before applying loop control, filter `review_result.findings` against `review_pl
 - If `status="revise"` and every retained finding has `category="quality"`, fix those items, rerun targeted verification, then stop the current review loop and continue to the next workflow step. Do not run the reviewer script again.
 - If `status="revise"` has findings and `current_round < max_rounds`, fix those items only, prioritize by `priority` ascending (`0` -> `3`; unknown priority after known priorities), rerun targeted verification, and continue to the next review round.
 - If `status="revise"` has findings and `current_round >= max_rounds`, record the current findings and attempted fixes, stop the current review loop, continue to the next workflow step without blocking, and include the recorded findings and attempts in the final status.
-- Only retained P0-P2 findings are actionable. Sub-P2 comments, unrelated P2 comments, nits, praise, and broad suggestions must be omitted from `findings` and must not force `status="revise"`.
+- Only retained P0-P1 findings and P2 `quality` findings are actionable. P2 `correctness` findings, sub-P2 comments, unrelated P2 comments, nits, praise, and broad suggestions must be omitted from `findings` and must not force `status="revise"`.
 - Apply these rules to every review result before loop control.
 
 ## Workflow
