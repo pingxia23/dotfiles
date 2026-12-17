@@ -349,22 +349,21 @@ export function assertZero(result, label) {
   }
 }
 
-function isActionableFinding({ priority, category }) {
-  if (!Number.isInteger(priority) || priority < 0) {
-    return false;
-  }
-  return priority <= 1 || (priority === 2 && category === "quality");
+function isActionablePriority(priority) {
+  return Number.isInteger(priority) && priority >= 0 && priority <= 2;
 }
 
 export function normalizeReview(review) {
-  const findings = review.findings.filter(isActionableFinding);
+  const findings = review.findings.filter((finding) =>
+    isActionablePriority(finding.priority),
+  );
   let overallExplanation = review.overall_explanation;
 
   if (findings.length !== review.findings.length) {
     overallExplanation =
       findings.length > 0
-        ? "P0-P1 and P2 quality findings were returned."
-        : "No P0-P1 or P2 quality findings were returned.";
+        ? "P0-P2 findings were returned."
+        : "No P0-P2 findings were returned.";
   }
 
   return {
