@@ -41,6 +41,7 @@ Applies across all repositories and working directories.
 ## Tools & Investigation
 - Diagnose local CLI failures yourself (flags, `PATH`, auth) rather than asking the user, but do not silently upgrade system-wide or Datadog-managed tools (`bzl`, `ddtool`, `pi-setup`).
 - When codebase evidence is missing, check Confluence docs and Datadog telemetry; label unverified claims as assumptions.
+- **Datadog staging observability:** The full staging datacenter is `us1.staging.dog` (`dd.datad0g.com`; MCP `datadog-staging`). Service observability (metrics, logs, APM traces) from staging datacenters goes to `ddstaging.datadoghq.com` (MCP `datadog-ddstaging`, hosted on prod infra), while commercial prod observability goes to `app.datadoghq.com` (MCP `datadog-prod`).
 
 ## Review Before Presenting
 Before presenting anything that needs careful thought (implementation plans, designs and architecture choices, migrations, investigation conclusions, and recommendations the user will act on), get one independent review round, including before ExitPlanMode. Skip quick answers, routine edits, status updates, and skills that run their own review (such as `adr`).

@@ -7,6 +7,9 @@
     "config-mcp": {
       "url": "http://127.0.0.1:43118/wmux/mcp/config-mcp/config-mcp/internal/mcp"
     },
+    "datadog-ddstaging": {
+      "url": "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-ddstaging/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
+    },
     "datadog-prod": {
       "url": "http://127.0.0.1:43118/wmux/mcp/datadog/datadog-prod/v1/mcp?toolsets=core,ddsql,documentation,incidents,kubernetes,software-delivery,widgets"
     },
