@@ -1,6 +1,6 @@
 ---
 name: babysit-pr
-description: "Babysit the GitHub PR associated with the current branch: resolve merge conflicts, use judgment to plan and implement unresolved actionable review comments after at most two plan-review rounds, loop on `dd-gitlab/*` CI checks until green (merging latest base for external failures or using `code-implement-loop --skip-full-branch-review` for PR-caused failures), and update the PR body at the end."
+description: "Babysit the GitHub PR associated with the current branch: resolve merge conflicts, use judgment to plan unresolved review comments after at most two plan-review rounds, reply to reply-only comments, and implement actionable ones, loop on `dd-gitlab/*` CI checks until green (merging latest base for external failures or using `code-implement-loop --skip-full-branch-review` for PR-caused failures), and update the PR body at the end."
 ---
 
 # Babysit PR
@@ -10,7 +10,7 @@ Bring the current branch's GitHub pull request (PR) to green CI by running five 
 ```text
 [0. Preflight] -> [1. Merge Conflicts] -> [2. Review Comments (once)] -> [3. CI Loop until green] -> [4. PR Body] -> [5. Final Status]
                                                  |                                 ^
-                                                 | (reply_only: silently ignore)   | (external failure: merge base + commit-smart)
+                                                 | (reply_only: reply, no resolve) | (external failure: merge base + commit-smart)
                                                  | (actionable: code-implement-loop| (PR failure: code-implement-loop --skip-full-branch-review)
                                                  +---------------------------------+
 ```
@@ -20,7 +20,7 @@ Bring the current branch's GitHub pull request (PR) to green CI by running five 
 - Apply `# Global Rules` from your memory file before the rules below.
 - Infer the PR from the current branch with `gh`, and require the local checkout to match it.
 - Stay strictly in scope: merge conflicts against the base branch, unresolved actionable review comments, failing `dd-gitlab/*` CI jobs, and updating the PR body at the end.
-- **Use engineering judgment on PR comments:** classify each comment as `reply_only` vs `implementation_needed` based on code evidence and PR scope. Never reply to or resolve a review thread; silently ignore `reply_only` items.
+- **Use engineering judgment on PR comments:** classify each comment as `reply_only` vs `implementation_needed` based on code evidence and PR scope. Reply to `reply_only` threads; never resolve a review thread.
 - Always invoke `code-implement-loop` with `--skip-full-branch-review` (that flag skips both `full-branch-review` and nested `babysit-pr`, preventing recursion).
 - Treat `dd-gitlab/default-pipeline` as a rollup check, never as a fetchable job log source.
 
@@ -52,6 +52,14 @@ head_sha="$(jq -r '.headRefOid' <<<"$pr_meta_json")"
 ```
 
 3. Stop if `pr_url` is empty/`null` (`FAILED: current branch has no associated PR`), or if `branch != head_ref` or `git rev-parse HEAD != head_sha` (report the exact mismatch).
+
+4. Get the authenticated GitHub login for reply disclosures and already-replied checks:
+
+```bash
+comment_author_login="$(gh api user --jq '.login')"
+```
+
+Stop with `FAILED: unable to determine authenticated GitHub login` if it is empty.
 
 ---
 
@@ -108,12 +116,22 @@ Parse strict JSON (`status`, `comments`, `overall_explanation`, `reviewers`):
   - After round 1: run round 2.
   - After round 2: apply the round 2 comments once, save as `reviewed_comment_address_plan`, and stop (no round 3).
 
-### 2c. Implement actionable items only
+### 2c. Reply to reply-only items and implement actionable items
 
-1. Build `implementation_plan` by copying **only** the `implementation_needed` sections verbatim (heading, raw comment, decision, reasoning, plan) in original order.
-2. Silently ignore every `reply_only` section (do **not** reply, do **not** run `reply_to_review_thread.sh`, do **not** resolve the thread, do **not** include it in `implementation_plan`).
+1. For each `reply_only` section in `reviewed_comment_address_plan` whose item has `source: unresolved_thread`:
+   - Skip it if the thread's last comment (`comments[-1].author`) is `comment_author_login`: an earlier run already replied and the thread is waiting on the reviewer. Count it as already replied.
+   - Otherwise, set `reply_body` to the section's `Plan` text prefixed with the global GitHub pull request comment disclosure, using `comment_author_login`. Post it with:
+
+     ```bash
+     "$HOME/dotfiles/claude-skills/address-pr-comments/scripts/reply_to_review_thread.sh" \
+       "$repo" "$pr_number" "<last_comment_id>" - <<<"$reply_body"
+     ```
+
+   - Do **not** resolve the thread.
+   - If a reply fails, record the thread ID and error, continue with the next item, and report the failures in Phase 5.
+2. Build `implementation_plan` by copying **only** the `implementation_needed` sections verbatim (heading, raw comment, decision, reasoning, plan) in original order.
 3. Verify `implementation_plan` has zero `reply_only` sections; otherwise stop with `BLOCKED: failed to build actionable comment implementation plan | PR: <url>`.
-4. If `implementation_plan` is empty, record the reply-only count and continue to Phase 3.
+4. If `implementation_plan` is empty, record the reply counts and continue to Phase 3.
 5. Otherwise, invoke `code-implement-loop --skip-full-branch-review` once with `implementation_plan` as inline input, and save its full output as `comment_implementation_result`.
    - Do **not** block or stop here even if `comment_implementation_result` failed or blocked—carry its status/error into Phase 5 and continue to Phase 3 so CI validates the current PR head.
 
@@ -182,11 +200,13 @@ Fix the failing dd-gitlab CI jobs for PR https://github.com/DataDog/dd-source/pu
 ## Phase 5: Return Final Status
 
 ### Success (choose one)
-- `SUCCESS: review comments processed (<actionable-count> actionable, <reply-only-count> reply-only ignored), dd-gitlab checks green, and PR body updated | PR: <url>`
-- `SUCCESS: review comments processed (<actionable-count> actionable, <reply-only-count> reply-only ignored), dd-gitlab checks green, and PR body left unchanged because existing body is unmarked | PR: <url>`
-- `SUCCESS: review comments processed (<actionable-count> actionable, <reply-only-count> reply-only ignored), dd-gitlab checks green, and PR body update skipped because no code changes were made | PR: <url>`
+- `SUCCESS: review comments processed (<actionable-count> actionable, <replied-count> replied, <already-replied-count> already replied), dd-gitlab checks green, and PR body updated | PR: <url>`
+- `SUCCESS: review comments processed (<actionable-count> actionable, <replied-count> replied, <already-replied-count> already replied), dd-gitlab checks green, and PR body left unchanged because existing body is unmarked | PR: <url>`
+- `SUCCESS: review comments processed (<actionable-count> actionable, <replied-count> replied, <already-replied-count> already replied), dd-gitlab checks green, and PR body update skipped because no code changes were made | PR: <url>`
 
 If `code-implement-loop` ran for review comments in Phase 2c, append `| Comment implementation result: <status and exact error summary, if any>` (never convert that into `BLOCKED`).
+
+If any reply failed in Phase 2c, append `| Reply failures: <thread ID and error for each>` (never convert that into `BLOCKED`).
 
 ### Blocked
 - `BLOCKED: merge conflict check failed | PR: <url> | Error: <summary>`

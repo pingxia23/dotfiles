@@ -68,9 +68,10 @@ Verify that the plan:
 - uses sound engineering judgment to classify each item as reply_only or implementation_needed based on the code and PR scope
 - gives a concrete, scoped implementation plan for every implementation_needed item
 - classifies clarification-only, already-handled, out-of-scope, or low-value suggestions as reply_only rather than making unnecessary code changes
+- gives every reply_only item a reply that is accurate, specific to the comment, and ready to post
 
-The babysit-pr workflow will discard reply_only sections without replying and will send only
-implementation_needed sections to code-implement-loop.
+The babysit-pr workflow will post each reply_only plan as a reply on its review thread without
+resolving it, and will send only implementation_needed sections to code-implement-loop.
 </task>`;
 }
 
