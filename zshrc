@@ -199,7 +199,7 @@ wsync-dotfiles() {
   log_dir="$(mktemp -d)"
   for ws in "${workspaces_to_sync[@]}"; do
     ssh -o ForwardAgent=no -o ConnectTimeout=15 "workspace-${ws}" \
-      'cd "$HOME/dotfiles" && git reset --quiet --hard HEAD && git pull --quiet --ff-only && ./install.sh && git log --oneline -1' \
+      'cd "$HOME/dotfiles" && git reset --quiet --hard HEAD && git pull --quiet --ff-only && ./install.sh && git log -1 --format="synced-commit: %h %s"' \
       >"$log_dir/$ws.log" 2>&1 &
     pid=$!
     pids[$ws]=$pid
@@ -209,7 +209,8 @@ wsync-dotfiles() {
   local -aU synced_shas
   for ws in "${workspaces_to_sync[@]}"; do
     if wait "${pids[$ws]}"; then
-      synced="$(tail -1 "$log_dir/$ws.log")"
+      synced="$(grep -a '^synced-commit: ' "$log_dir/$ws.log" | tail -1)"
+      synced="${synced#synced-commit: }"
       synced_shas+=("${synced%% *}")
       echo "ok      $ws: synced $synced"
     else
