@@ -172,9 +172,9 @@ prune-bazel-worktrees() {
 }
 
 # In every workspace from `workspaces list`, force ~/dotfiles back to its HEAD
-# (discarding local edits to tracked files, never restoring them), fast-forward
-# pull, and re-run install.sh. Untracked files stay; workspaces that aren't
-# running are skipped.
+# (discarding local edits to tracked files, never restoring them), then
+# fast-forward pull. Untracked files stay; workspaces that aren't running are
+# skipped.
 # Usage: wsync-dotfiles
 wsync-dotfiles() {
   local workspaces_json line
@@ -199,7 +199,7 @@ wsync-dotfiles() {
   log_dir="$(mktemp -d)"
   for ws in "${workspaces_to_sync[@]}"; do
     ssh -o ForwardAgent=no -o ConnectTimeout=15 "workspace-${ws}" \
-      'cd "$HOME/dotfiles" && git reset --quiet --hard HEAD && git pull --quiet --ff-only && ./install.sh && git log -1 --format="synced-commit: %h %s"' \
+      'cd "$HOME/dotfiles" && git reset --quiet --hard HEAD && git pull --quiet --ff-only && git log -1 --format="synced-commit: %h %s"' \
       >"$log_dir/$ws.log" 2>&1 &
     pid=$!
     pids[$ws]=$pid
