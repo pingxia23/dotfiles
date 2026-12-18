@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="${WMUX_FILES_APP_NAME:-files}"
+HOST="${WMUX_FILES_HOST:-127.0.0.1}"
+PORT="${WMUX_FILES_PORT:-8787}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/wmux-files"
+PID_FILE="$STATE_DIR/server.pid"
+LOG_FILE="$STATE_DIR/server.log"
+BASE_URL_FILE="$STATE_DIR/base_url"
+REGISTERED_FILE="$STATE_DIR/registered"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SERVER_SCRIPT="$SCRIPT_DIR/scripts/wmux-file-viewer.py"
+
+is_workspace() {
+  [[ "${IN_WORKSPACE:-}" == "1" || -n "${WORKSPACE_NAME:-}" ]]
+}
+
+health_ok() {
+  python3 - "$HOST" "$PORT" <<'PY' >/dev/null 2>&1
+import sys, urllib.request
+host, port = sys.argv[1], sys.argv[2]
+with urllib.request.urlopen(f"http://{host}:{port}/_health", timeout=0.5) as resp:
+    sys.exit(0 if resp.status == 200 else 1)
+PY
+}
+
+extract_app_url() {
+  local app_name="$1"
+  python3 - "$app_name" <<'PY'
+import json, sys
+
+app_name = sys.argv[1]
+raw = sys.stdin.read()
+start = None
+for idx, ch in enumerate(raw):
+    if ch in "{[":
+        start = idx
+        break
+if start is None:
+    sys.exit(1)
+
+try:
+    data = json.loads(raw[start:])
+except json.JSONDecodeError:
+    sys.exit(1)
+
+def find_url(obj):
+    if isinstance(obj, dict):
+        if obj.get("name") == app_name:
+            for key in ("laptop_url", "url", "origin", "public_url"):
+                val = obj.get(key)
+                if isinstance(val, str) and "localhost:53100" in val:
+                    return val.rstrip("/")
+        for key in ("laptop_url", "origin", "public_url"):
+            val = obj.get(key)
+            if isinstance(val, str) and "localhost:53100" in val:
+                return val.rstrip("/")
+        for v in obj.values():
+            found = find_url(v)
+            if found:
+                return found
+    elif isinstance(obj, list):
+        for item in obj:
+            found = find_url(item)
+            if found:
+                return found
+    return None
+
+url = find_url(data)
+if url:
+    print(url)
+    sys.exit(0)
+sys.exit(1)
+PY
+}
+
+start_server() {
+  mkdir -p "$STATE_DIR"
+  if health_ok; then
+    return 0
+  fi
+
+  nohup python3 "$SERVER_SCRIPT" --host "$HOST" --port "$PORT" --pid-file "$PID_FILE" \
+    </dev/null >>"$LOG_FILE" 2>&1 &
+
+  for _ in {1..20}; do
+    if health_ok; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  echo "wmux-files: server failed to become healthy on http://${HOST}:${PORT} (see $LOG_FILE)" >&2
+  return 1
+}
+
+register_app() {
+  command -v wmux >/dev/null 2>&1 || return 0
+  mkdir -p "$STATE_DIR"
+
+  local target_url="http://${HOST}:${PORT}"
+  local out=""
+  if out="$(wmux apps register "$APP_NAME" "$target_url" --description "Workspace HTML/Markdown viewer" --json 2>/dev/null)"; then
+    printf '%s\n' "$target_url" >"$REGISTERED_FILE"
+    local laptop_url=""
+    if laptop_url="$(printf '%s' "$out" | extract_app_url "$APP_NAME" 2>/dev/null)"; then
+      printf '%s\n' "$laptop_url" >"$BASE_URL_FILE"
+    fi
+    return 0
+  fi
+
+  # Fallback without --json or inspect existing registration.
+  if wmux apps register "$APP_NAME" "$target_url" --description "Workspace HTML/Markdown viewer" >/dev/null 2>&1; then
+    printf '%s\n' "$target_url" >"$REGISTERED_FILE"
+    if out="$(wmux apps list --json 2>/dev/null)"; then
+      local laptop_url=""
+      if laptop_url="$(printf '%s' "$out" | extract_app_url "$APP_NAME" 2>/dev/null)"; then
+        printf '%s\n' "$laptop_url" >"$BASE_URL_FILE"
+      fi
+    fi
+    return 0
+  fi
+  return 1
+}
+
+get_base_url() {
+  if [[ -s "$BASE_URL_FILE" ]]; then
+    tr -d '[:space:]' <"$BASE_URL_FILE"
+    return 0
+  fi
+
+  if command -v wmux >/dev/null 2>&1; then
+    local out=""
+    local laptop_url=""
+    if out="$(wmux apps list --json 2>/dev/null)" &&
+      laptop_url="$(printf '%s' "$out" | extract_app_url "$APP_NAME" 2>/dev/null)"; then
+      mkdir -p "$STATE_DIR"
+      printf '%s\n' "$laptop_url" >"$BASE_URL_FILE"
+      printf '%s' "$laptop_url"
+      return 0
+    fi
+  fi
+
+  local ws="${WORKSPACE_NAME:-$(hostname -s 2>/dev/null || echo workspace)}"
+  printf 'http://%s.%s.localhost:53100' "$APP_NAME" "$ws"
+}
+
+cmd_ensure() {
+  if ! is_workspace; then
+    return 0
+  fi
+  start_server
+  local target_url="http://${HOST}:${PORT}"
+  if [[ ! -f "$REGISTERED_FILE" ]] || [[ "$(cat "$REGISTERED_FILE" 2>/dev/null || true)" != "$target_url" ]] || [[ ! -s "$BASE_URL_FILE" ]]; then
+    register_app || true
+  fi
+}
+
+cmd_url() {
+  local raw_path="${1:-}"
+  if [[ -z "$raw_path" ]]; then
+    echo "Usage: wmux-files url <path>" >&2
+    return 1
+  fi
+  local base_url
+  base_url="$(get_base_url)"
+  python3 - "$base_url" "$raw_path" <<'PY'
+import os, sys
+from pathlib import Path
+from urllib.parse import quote
+
+base_url = sys.argv[1].rstrip("/")
+raw_path = os.path.expanduser(sys.argv[2])
+resolved = Path(raw_path).resolve()
+print(f"{base_url}/view{quote(resolved.as_posix(), safe='/')}")
+PY
+}
+
+cmd_stop() {
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+      for _ in {1..20}; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+      done
+    fi
+    rm -f "$PID_FILE"
+  fi
+}
+
+cmd_status() {
+  if health_ok; then
+    local pid="unknown"
+    [[ -f "$PID_FILE" ]] && pid="$(cat "$PID_FILE" 2>/dev/null || echo unknown)"
+    echo "server: running (pid=$pid, url=http://${HOST}:${PORT})"
+  else
+    echo "server: stopped (expected http://${HOST}:${PORT})"
+  fi
+  echo "laptop_url: $(get_base_url)/"
+  if command -v wmux >/dev/null 2>&1; then
+    wmux apps list 2>/dev/null || true
+  fi
+}
+
+case "${1:-ensure}" in
+  ensure|start)
+    cmd_ensure
+    ;;
+  url)
+    shift
+    cmd_url "$@"
+    ;;
+  status)
+    cmd_status
+    ;;
+  stop)
+    cmd_stop
+    ;;
+  restart)
+    cmd_stop
+    cmd_ensure
+    ;;
+  -h|--help|help)
+    cat <<EOF
+Usage: wmux-files <ensure|url <path>|status|stop|restart>
+EOF
+    ;;
+  *)
+    echo "Unknown subcommand: $1" >&2
+    exit 1
+    ;;
+esac

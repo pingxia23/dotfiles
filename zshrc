@@ -3,6 +3,17 @@ if [ -n "$WORKSPACE_NAME" ]; then
   export PS1="[ws:${WORKSPACE_NAME}] $PS1"
 fi
 
+# Start the local HTML/Markdown viewer registered via `wmux apps` on workspaces.
+if [[ "${IN_WORKSPACE:-}" == "1" || -n "${WORKSPACE_NAME:-}" ]] && [[ -x "$HOME/dotfiles/bin/wmux-files" ]]; then
+  _wmux_files_state="${XDG_STATE_HOME:-$HOME/.local/state}/wmux-files"
+  _wmux_files_pid=""
+  [[ -f "$_wmux_files_state/server.pid" ]] && read -r _wmux_files_pid <"$_wmux_files_state/server.pid" 2>/dev/null || true
+  if [[ -z "$_wmux_files_pid" ]] || ! kill -0 "$_wmux_files_pid" 2>/dev/null || [[ ! -f "$_wmux_files_state/registered" ]]; then
+    ("$HOME/dotfiles/bin/wmux-files" ensure >/dev/null 2>&1 &!)
+  fi
+  unset _wmux_files_state _wmux_files_pid
+fi
+
 # Editor
 if [[ "$(uname -s)" == "Darwin" ]] && command -v code >/dev/null 2>&1; then
   export VISUAL="code --wait"

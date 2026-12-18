@@ -4,6 +4,7 @@
   "defaultThinkingLevel": "high",
   "extensions": [
     "~/dotfiles/pi-extensions/slack-notify.mjs",
+    "~/dotfiles/pi-extensions/workspace-file-links.mjs",
     "-builtin:mcp"
   ],
   "packages": [

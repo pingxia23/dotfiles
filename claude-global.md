@@ -10,6 +10,7 @@ Applies across all repositories and working directories.
   - Keep code, identifiers, commands, and required output formats intact; explain them in plain language instead.
   - End with the concrete next step when describing a problem, decision, or change.
 - When such a write-up is long (more than about one screen, or several sections) and is presented to me rather than saved to a set destination (PR comment, plan file, Confluence, notes), write it as an HTML page at `/tmp/<slug>.html` instead of Markdown so I can grasp it faster and more visually, open or render it for me, and give a 2–3 line summary in chat.
+- On a Linux workspace (`IN_WORKSPACE=1`), include the clickable `wmux-files url <path>` link (e.g., `http://files.<workspace>.localhost:53100/view/tmp/<slug>.html`) whenever presenting a created `.html` or `.md` file so it can be Cmd-clicked directly inside `cmux`.
 
 ## Documents & Connectors
 - Directly after the title of any created document, add:
