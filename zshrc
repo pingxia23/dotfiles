@@ -209,7 +209,7 @@ wsync-dotfiles() {
   local -aU synced_shas
   for ws in "${workspaces_to_sync[@]}"; do
     if wait "${pids[$ws]}"; then
-      synced="$(grep -a '^synced-commit: ' "$log_dir/$ws.log" | tail -1)"
+      synced="$(grep -ao 'synced-commit: [^[:cntrl:]]*' "$log_dir/$ws.log" | tail -1)"
       synced="${synced#synced-commit: }"
       synced_shas+=("${synced%% *}")
       echo "ok      $ws: synced $synced"
