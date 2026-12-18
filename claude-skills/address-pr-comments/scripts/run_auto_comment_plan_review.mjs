@@ -70,8 +70,9 @@ Verify that the plan:
 - classifies clarification-only, already-handled, out-of-scope, or low-value suggestions as reply_only rather than making unnecessary code changes
 - gives every reply_only item a reply that is accurate, specific to the comment, and ready to post
 
-The babysit-pr workflow will post each reply_only plan as a reply on its review thread without
-resolving it, and will send only implementation_needed sections to code-implement-loop.
+The address-pr-comments workflow will post each reply_only plan as a reply on its review thread without
+resolving it, will send only implementation_needed sections to code-implement-loop, and will
+reply on each implementation_needed thread once its fix is pushed.
 </task>`;
 }
 
