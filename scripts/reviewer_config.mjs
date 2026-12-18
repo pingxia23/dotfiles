@@ -14,7 +14,7 @@ export const REVIEWER_MODELS = Object.freeze({
   kimi: Object.freeze({
     provider: "ai-gw-logical",
     model: "kimi-k3",
-    thinking: "high",
+    thinking: "medium",
   }),
   gemini: Object.freeze({
     provider: "ai-gw-google",

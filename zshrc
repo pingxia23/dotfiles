@@ -171,9 +171,10 @@ prune-bazel-worktrees() {
   fi
 }
 
-# Reset ~/dotfiles in every workspace from `workspaces list` to GitHub's
-# origin/master (discarding local edits to tracked files) and re-run
-# install.sh. Untracked files stay; workspaces that aren't running are skipped.
+# In every workspace from `workspaces list`, force ~/dotfiles back to its HEAD
+# (discarding local edits to tracked files, never restoring them), fast-forward
+# pull, and re-run install.sh. Untracked files stay; workspaces that aren't
+# running are skipped.
 # Usage: wsync-dotfiles
 wsync-dotfiles() {
   local workspaces_json line
@@ -198,22 +199,26 @@ wsync-dotfiles() {
   log_dir="$(mktemp -d)"
   for ws in "${workspaces_to_sync[@]}"; do
     ssh -o ForwardAgent=no -o ConnectTimeout=15 "workspace-${ws}" \
-      'cd "$HOME/dotfiles" && git fetch --quiet origin master && git reset --quiet --hard origin/master && ./install.sh && git log --oneline -1' \
+      'cd "$HOME/dotfiles" && git reset --quiet --hard HEAD && git pull --quiet --ff-only && ./install.sh && git log --oneline -1' \
       >"$log_dir/$ws.log" 2>&1 &
     pid=$!
     pids[$ws]=$pid
   done
 
-  local failed=0
+  local failed=0 synced
+  local -aU synced_shas
   for ws in "${workspaces_to_sync[@]}"; do
     if wait "${pids[$ws]}"; then
-      echo "ok      $ws: $(tail -1 "$log_dir/$ws.log")"
+      synced="$(tail -1 "$log_dir/$ws.log")"
+      synced_shas+=("${synced%% *}")
+      echo "ok      $ws: synced $synced"
     else
       echo "FAILED  $ws (log: $log_dir/$ws.log):"
       tail -5 "$log_dir/$ws.log" | sed 's/^/    /'
       failed=1
     fi
   done
+  (( failed )) || echo "Synced commit: ${synced_shas[*]}"
   return $failed
 }
 
