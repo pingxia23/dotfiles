@@ -1,7 +1,0 @@
-# Allowlist: ignore everything Percho writes (logins, sessions, databases, caches).
-*
-!.gitignore
-!settings.json
-!mcp-adapter.json
-!AGENTS.md
-!skills
