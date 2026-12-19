@@ -92,18 +92,6 @@ alias pi_google='pi --provider ai-gw-google --model gemini-4-neon --thinking hig
 
 export MCP_OAUTH_CALLBACK_PORT=41111
 
-if (( $+functions[compdef] )) && command -v codex >/dev/null 2>&1; then
-  _codex_bin="${commands[codex]:A}"
-  _codex_comp_cache="${XDG_CACHE_HOME:-$HOME/.cache}/codex_completion.zsh"
-  if [[ ! -s "$_codex_comp_cache" || "$_codex_bin" -nt "$_codex_comp_cache" ]]; then
-    mkdir -p "${_codex_comp_cache:h}"
-    codex completion zsh >| "$_codex_comp_cache"
-  fi
-  source "$_codex_comp_cache"
-  unset _codex_bin _codex_comp_cache
-fi
-
-
 ######################## functions ###################
 
 _delete-branch-artifacts() {

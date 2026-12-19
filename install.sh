@@ -506,62 +506,6 @@ else
   echo "Dotfiles source line already exists in .zshrc"
 fi
 
-# Setup Codex configuration (symlinked)
-echo "Setting up Codex configuration..."
-if [ -f "$DOTFILES_DIR/claude-global.md" ]; then
-  create_symlink "$DOTFILES_DIR/claude-global.md" "$HOME/.codex/AGENTS.md"
-else
-  echo "  claude-global.md not found in dotfiles directory"
-fi
-
-if [ -d "$DOTFILES_DIR/claude-skills" ]; then
-  create_symlink "$DOTFILES_DIR/claude-skills" "$HOME/.codex/skills/custom"
-else
-  echo "  claude-skills directory not found in dotfiles directory"
-fi
-
-# Linux workspaces configure Codex for the AI gateway, and this config.toml
-# would replace that setup. Link Codex config and hooks on macOS only.
-if [[ "$OSTYPE" == "darwin"* ]]; then
-  if [ -f "$DOTFILES_DIR/codex-config.toml" ]; then
-    create_symlink "$DOTFILES_DIR/codex-config.toml" "$HOME/.codex/config.toml"
-  else
-    echo "  codex-config.toml not found in dotfiles directory"
-  fi
-
-  if [ -d "$DOTFILES_DIR/codex-hooks" ]; then
-    create_symlink "$DOTFILES_DIR/codex-hooks" "$HOME/.codex/hooks"
-  else
-    echo "  codex-hooks directory not found in dotfiles directory"
-  fi
-
-  if [ -f "$DOTFILES_DIR/codex-hooks/hooks.json" ]; then
-    create_symlink "$DOTFILES_DIR/codex-hooks/hooks.json" "$HOME/.codex/hooks.json"
-  else
-    echo "  codex-hooks/hooks.json not found in dotfiles directory"
-  fi
-fi
-
-# Setup Claude Code configuration (symlinked)
-echo "Setting up Claude Code configuration..."
-if [ -f "$DOTFILES_DIR/claude-global.md" ]; then
-  create_symlink "$DOTFILES_DIR/claude-global.md" "$HOME/.claude/CLAUDE.md"
-else
-  echo "  claude-global.md not found in dotfiles directory"
-fi
-
-if [ -d "$DOTFILES_DIR/claude-skills" ]; then
-  create_symlink "$DOTFILES_DIR/claude-skills" "$HOME/.claude/skills"
-else
-  echo "  claude-skills directory not found in dotfiles directory"
-fi
-
-if [ -f "$DOTFILES_DIR/claude-settings.json" ]; then
-  create_symlink "$DOTFILES_DIR/claude-settings.json" "$HOME/.claude/settings.json"
-else
-  echo "  claude-settings.json not found in dotfiles directory"
-fi
-
 # Setup Pi configuration (symlinked)
 echo "Setting up Pi configuration..."
 if [ -d "$DOTFILES_DIR/claude-skills" ]; then

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Student Math Practice"
-  short_description: "Worked examples, then practice with room for reasoning"
-  default_prompt: "Use $student-math-practice to research a math concept and create one PDF within my focus and exclusion constraints, starting with one or two worked teaching examples, then a few practice problems with ample reasoning space and no practice solutions or answer key."
