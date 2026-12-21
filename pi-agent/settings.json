@@ -34,7 +34,8 @@
       "skills": [],
       "prompts": []
     },
-    "npm:pi-mcp-adapter"
+    "npm:pi-mcp-adapter",
+    "npm:pi-title"
   ],
   "lastChangelogVersion": "1.10.0",
   "theme": "dark",

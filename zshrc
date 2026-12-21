@@ -91,6 +91,8 @@ alias pi_claude='pi --provider ai-gw-anthropic-1m --model claude-opus-5-5 --thin
 alias pi_google='pi --provider ai-gw-google --model gemini-4-neon --thinking high'
 
 export MCP_OAUTH_CALLBACK_PORT=41111
+# Ignore repo-level .mcp.json / .pi/mcp*.json and load only global ~/.pi/agent/mcp-adapter.json
+export PI_MCP_CONFIG_MODE=exclusive
 
 ######################## functions ###################
 
